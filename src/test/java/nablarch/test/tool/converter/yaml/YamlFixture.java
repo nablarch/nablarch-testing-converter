@@ -61,11 +61,10 @@ final class YamlFixture {
      * YAML テキストを実ファイルへ書き出し、本番配線の {@link YamlFormatReader} で読む。
      *
      * <p>
-     * <b>{@link nablarch.test.core.reader.yaml.YamlLoader} の LRU キャッシュはここでは触らない。</b>
-     * キャッシュを空にする責務は利用側テストクラスの {@code @After clearLoaderCache} に一本化してある
-     * （既存の {@code RoundTripTest} ほかと同じ形）。本フィクスチャを使うテストはすべて
-     * {@link org.junit.rules.TemporaryFolder} が用意するテストごとに別のディレクトリへ書くため、
-     * テストメソッドをまたいでキャッシュが衝突することはない。
+     * <b>{@link nablarch.test.core.reader.yaml.YamlLoader} は、ファイルのパスをキーに読み込み結果をキャッシュし、
+     * 内容の変化を検知しない。</b>
+     * 本フィクスチャを使うテストはすべて {@link org.junit.rules.TemporaryFolder} が用意するテストごとに別の
+     * ディレクトリへ書く。そのため、前のテストメソッドで書いた内容が読まれることはない。
      * </p>
      *
      * <p>

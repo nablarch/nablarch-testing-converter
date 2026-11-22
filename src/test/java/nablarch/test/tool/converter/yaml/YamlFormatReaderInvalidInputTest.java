@@ -17,7 +17,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.core.reader.yaml.YamlSchemaValidationException;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -29,7 +28,6 @@ import nablarch.test.tool.converter.model.TestDataContainer;
 
 import com.networknt.schema.ValidationMessage;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -112,12 +110,6 @@ public class YamlFormatReaderInvalidInputTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** 実 {@link YamlFormatReader} を通すため、{@link YamlLoader} の LRU キャッシュをテスト間で残さない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     // ------------------------------------------------------------------ helpers
 

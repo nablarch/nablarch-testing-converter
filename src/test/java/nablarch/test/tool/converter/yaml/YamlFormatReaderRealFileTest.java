@@ -13,7 +13,6 @@ import java.util.Collections;
 import java.util.List;
 
 import nablarch.test.core.reader.DataType;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -23,7 +22,6 @@ import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -61,12 +59,6 @@ public class YamlFormatReaderRealFileTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** 実 {@link YamlFormatReader} を通すため、{@link YamlLoader} の LRU キャッシュをテスト間で残さない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     /**
      * フィクスチャ {@code .yaml} の出力先ディレクトリ。読み書きとも本メソッドだけを使う。

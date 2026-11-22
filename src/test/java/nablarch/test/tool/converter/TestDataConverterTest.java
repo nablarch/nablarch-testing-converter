@@ -21,7 +21,6 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import nablarch.test.core.reader.DataType;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.RecordLayout;
@@ -37,7 +36,6 @@ import nablarch.test.tool.converter.yaml.YamlFormatWriter;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -76,14 +74,6 @@ public class TestDataConverterTest {
     public void setUp() throws IOException {
         in = folder.newFolder("in").toPath();
         out = folder.newFolder("out").toPath();
-    }
-
-    /**
-     * YamlLoader のファイルキャッシュをクリアし、テスト間の干渉を防ぐ。
-     */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
     }
 
     // ---- ヘルパ ----

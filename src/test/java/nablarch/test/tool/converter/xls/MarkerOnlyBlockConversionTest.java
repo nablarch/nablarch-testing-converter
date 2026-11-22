@@ -30,7 +30,6 @@ import nablarch.test.tool.converter.yaml.YamlTestDataValidator;
 
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -79,12 +78,6 @@ public class MarkerOnlyBlockConversionTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** 実ファイル経路で {@link YamlLoader} の LRU キャッシュをテスト間へ漏らさない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     // ------------------------------------------------------------------ helpers
 

@@ -9,14 +9,12 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.core.reader.yaml.YamlSchemaValidationException;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.RecordLayout;
 import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -42,14 +40,6 @@ public class YamlFrameworkAlignmentTest {
     /** テストごとに独立した出力先。 */
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /**
-     * ローダの LRU キャッシュを空にする。
-     */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     /**
      * フィクスチャ {@code .yaml} の出力先ディレクトリ。

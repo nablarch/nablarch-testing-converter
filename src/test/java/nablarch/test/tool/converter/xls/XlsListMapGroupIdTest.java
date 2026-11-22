@@ -19,7 +19,6 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import nablarch.test.core.reader.FrameworkOracle;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.DataFormat;
 import nablarch.test.tool.converter.TestDataConverter;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -27,7 +26,6 @@ import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.yaml.YamlFormatReader;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -52,12 +50,6 @@ public class XlsListMapGroupIdTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** YAML の読み込みのキャッシュをテスト間で残さない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     /**
      * フィクスチャの出力先ディレクトリ。

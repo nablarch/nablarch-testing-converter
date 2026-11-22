@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 
 import nablarch.test.core.reader.DataType;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -29,7 +28,6 @@ import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -52,12 +50,6 @@ public class YamlFormatWriterTest {
     public TemporaryFolder folder = new TemporaryFolder();
 
     private final YamlFormatWriter writer = new YamlFormatWriter();
-
-    /** 往復で実 {@link YamlFormatReader} を通すため、{@link YamlLoader} の LRU キャッシュをテスト間で残さない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     // ------------------------------------------------------------------------
     // テーブル系

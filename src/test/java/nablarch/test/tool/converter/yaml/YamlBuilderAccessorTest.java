@@ -19,11 +19,9 @@ import nablarch.test.core.file.DataFileAccessor;
 import nablarch.test.core.file.VariableLengthFile;
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.yaml.MessageContent;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.reader.FileView;
 import nablarch.test.tool.converter.reader.FragmentView;
 
-import org.junit.After;
 import org.junit.Test;
 
 /**
@@ -42,11 +40,6 @@ public class YamlBuilderAccessorTest {
     private static final String DIR = "src/test/java/nablarch/test/tool/converter/yaml/";
 
     private final YamlBuilderAccessor sut = new YamlBuilderAccessor();
-
-    @After
-    public void after() {
-        YamlLoader.clearCacheForTest();
-    }
 
     // ------------------------------------------------------------------------
     // テーブル系
@@ -113,7 +106,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readListMap_returnsRawRows() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         List<Map<String, String>> rows = sut.readListMap(DIR, "YamlBuilderAccessorTest/tables", "lm1");
 
@@ -130,7 +123,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readFiles_fixed_returnsRawFixedLengthFile() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         List<DataFile> files = sut.readFiles(DIR, "YamlBuilderAccessorTest/files", "", DataType.SETUP_FIXED);
 
@@ -149,7 +142,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readFiles_variable_returnsRawVariableLengthFile() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         List<DataFile> files = sut.readFiles(DIR, "YamlBuilderAccessorTest/files", "", DataType.EXPECTED_VARIABLE);
 
@@ -182,7 +175,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readMessage_returnsRawBodyAndFwHeader() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         MessageContent content = sut.readMessage(DIR, "YamlBuilderAccessorTest/messages", "RM01");
 
@@ -210,7 +203,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readSendSyncMessages_returnsGroupBodies() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When: case1 グループ（MSG1・MSG2）を取得
         List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "case1",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
@@ -243,7 +236,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readSendSyncMessages_nullGroupId_returnsOnlyDefaultGroupEntriesInOrder() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When: グループ ID 省略（＝デフォルトグループ）を取得
         List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", null,
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
@@ -274,7 +267,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readSendSyncMessages_namedGroupId_excludesDefaultGroupEntries() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "case2",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
@@ -312,7 +305,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void readSendSyncMessages_noMatch_returnsEmpty() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "absent",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
@@ -341,7 +334,7 @@ public class YamlBuilderAccessorTest {
     @Test
     public void loadRawMap_returnsOrderPreservingOriginalMap() {
         // Given
-        // (no setup beyond @After clearing cache)
+        // (no setup)
         // When
         Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables");
 

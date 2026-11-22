@@ -15,7 +15,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
@@ -29,7 +28,6 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 
 import org.apache.maven.plugin.MojoExecutionException;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -63,14 +61,6 @@ public class ConverterMojoTest {
     public void setUp() throws IOException {
         in = folder.newFolder("in").toPath();
         out = folder.newFolder("out").toPath();
-    }
-
-    /**
-     * YamlLoader のファイルキャッシュをクリアし、テスト間の干渉を防ぐ。
-     */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
     }
 
     // ---- ヘルパ ----

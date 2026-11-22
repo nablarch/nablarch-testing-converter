@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 
 import nablarch.test.core.reader.DataType;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -27,7 +26,6 @@ import nablarch.test.tool.converter.xls.XlsFormatWriter;
 import nablarch.test.tool.converter.yaml.YamlFormatReader;
 import nablarch.test.tool.converter.yaml.YamlFormatWriter;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -55,12 +53,6 @@ public class RoundTripTest {
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** YAML 経路の往復で YamlLoader の LRU キャッシュがテスト間へ漏れないようクリアする。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
 
     // ======================================================================
     // XLS 経路（中間モデル → Excel → 中間モデル）

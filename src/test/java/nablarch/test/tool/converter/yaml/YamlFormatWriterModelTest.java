@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 
 import nablarch.test.core.reader.DataType;
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.core.reader.yaml.YamlSchemaValidationException;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
@@ -33,7 +32,6 @@ import nablarch.test.tool.converter.model.TestDataSection;
 
 import com.networknt.schema.ValidationMessage;
 
-import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -122,12 +120,6 @@ public class YamlFormatWriterModelTest {
 
     private final YamlFormatWriter writer = new YamlFormatWriter();
 
-    /** 読み戻しで実 {@link YamlFormatReader} を通すため、{@link YamlLoader} の LRU キャッシュをテスト間で残さない。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
-    }
-
     // ------------------------------------------------------------------ helpers
 
     /**
@@ -164,7 +156,18 @@ public class YamlFormatWriterModelTest {
      * @return 読み戻した中間モデル
      */
     private TestDataContainer writeAndReadBack(TestDataBlock block) {
-        return new YamlFormatReader().read(write(block), "td");
+        return writeAndReadBack(block, folder.getRoot());
+    }
+
+    /**
+     * ブロック 1 件を指定したディレクトリへ書き出し、実 {@link YamlFormatReader} で読み戻す。
+     *
+     * @param block ブロック
+     * @param dir   出力先ディレクトリ
+     * @return 読み戻した中間モデル
+     */
+    private TestDataContainer writeAndReadBack(TestDataBlock block, File dir) {
+        return new YamlFormatReader().read(write(block, dir), "td");
     }
 
     /**
@@ -174,7 +177,18 @@ public class YamlFormatWriterModelTest {
      * @return 出力先ディレクトリ（絶対パス）
      */
     private String write(TestDataBlock block) {
-        String base = folder.getRoot().getAbsolutePath();
+        return write(block, folder.getRoot());
+    }
+
+    /**
+     * ブロック 1 件を実ファイル（{@code <dir>/td.yaml}）へ書き出す。
+     *
+     * @param block ブロック
+     * @param dir   出力先ディレクトリ
+     * @return 出力先ディレクトリ（絶対パス）
+     */
+    private String write(TestDataBlock block, File dir) {
+        String base = dir.getAbsolutePath();
         writer.write(new TestDataContainer("td",
                 Collections.singletonList(section("td", block))), base);
         return base;
@@ -381,18 +395,19 @@ public class YamlFormatWriterModelTest {
      * <p>検査の並びは {@code DataType} の定義順とずらしてある。</p>
      */
     @Test
-    public void restoresAllFourFileDataTypesThroughRealReader() {
+    public void restoresAllFourFileDataTypesThroughRealReader() throws IOException {
         for (DataType type : Arrays.asList(DataType.SETUP_VARIABLE, DataType.EXPECTED_FIXED,
                 DataType.EXPECTED_VARIABLE, DataType.SETUP_FIXED)) {
-            // Given: 同じファイル名 td.yaml へ 4 回書くため、読み戻す前に YamlLoader のキャッシュを落とす
-            YamlLoader.clearCacheForTest();
+            // Given: YamlLoader は、ファイルのパスをキーに読み込み結果をキャッシュし、内容の変化を検知しない。
+            // 同じパスへ書き直すと 1 回目に書いた内容が読まれるため、データ型ごとに別のディレクトリへ書く。
+            File dir = folder.newFolder(type.name());
             FileDataBlock block = new FileDataBlock(type, "", "f.dat", map(),
                     Collections.singletonList(
                             FileDataBlock.fileTypeOf(type) == FileDataBlock.FileType.FIXED
                                     ? record() : variableRecord()));
 
             // When
-            FileDataBlock back = YamlFixture.onlyBlock(writeAndReadBack(block), FileDataBlock.class);
+            FileDataBlock back = YamlFixture.onlyBlock(writeAndReadBack(block, dir), FileDataBlock.class);
 
             // Then
             assertThat(back.getDataType(), is(type));

@@ -15,13 +15,11 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.xls.ExcelFormatConfig;
 import nablarch.test.tool.converter.yaml.ValidationError;
 import nablarch.test.tool.converter.yaml.YamlTestDataValidator;
 
 import org.apache.poi.ss.usermodel.IndexedColors;
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -57,12 +55,6 @@ public class ConverterDocumentedBehaviorTest {
     public void setUp() throws IOException {
         in = folder.newFolder("in").toPath();
         out = folder.newFolder("out").toPath();
-    }
-
-    /** YAML ローダのファイルキャッシュをクリアし、テスト間の干渉を防ぐ。 */
-    @After
-    public void clearLoaderCache() {
-        YamlLoader.clearCacheForTest();
     }
 
     // ------------------------------------------------------------------ helpers
@@ -250,7 +242,6 @@ public class ConverterDocumentedBehaviorTest {
         int plain = TestDataConverter.convert(new ConversionRequest.Builder()
                 .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.YAML)
                 .inputPath(in).outputPath(withoutOption).build());
-        YamlLoader.clearCacheForTest();
         int excluded = TestDataConverter.convert(new ConversionRequest.Builder()
                 .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.YAML)
                 .inputPath(in).outputPath(withOption)
@@ -343,7 +334,6 @@ public class ConverterDocumentedBehaviorTest {
         TestDataConverter.convert(new ConversionRequest.Builder()
                 .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.YAML)
                 .inputPath(in).outputPath(withoutConfig).build());
-        YamlLoader.clearCacheForTest();
         TestDataConverter.convert(new ConversionRequest.Builder()
                 .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.YAML)
                 .inputPath(in).outputPath(withConfig)
