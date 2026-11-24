@@ -37,6 +37,30 @@ Nablarch Testing Framework（NTF）のテストデータを、Excel 形式と YA
 
 NTF のこれらのメンバーを変更するときは、変換ツールへの影響を確認してください。ほかのクラスは NTF の公開 API だけを使います。
 
+## NTF 本体のテストデータの写し
+
+`src/test/resources/nablarch/test/tool/converter/ntf-testdata` に、NTF 本体（[nablarch-testing](https://github.com/nablarch/nablarch-testing)）のテストデータの Excel を写しています。`NtfTestDataExcelToYamlTest` は、写した Excel を全件 YAML へ変換します。そして、変換前の Excel を Excel 用のパーサで、変換後の YAML を YAML 用のパーサで読み、両方のパーサの戻り値が同じになることを確かめます。
+
+- 写し元: nablarch-testing の `src/test` 配下の Excel（`.xls`・`.xlsx`）と、Excel の `${binaryFile:...}` が参照するファイル。`src/test` からの相対パスのまま置いています。
+- 写し元のコミット: nablarch-testing の `7e601a9`
+
+NTF 本体のテストデータを変更したときは、写し直してください。次のコマンドは Excel だけを写し直します。本体で削除・移動したブックが写しに残らないよう、先に写しの Excel を消してから写します。1 行目の `CONVERTER` を本リポジトリのパスに書き換えてから、nablarch-testing のリポジトリのルートで実行します。
+
+```
+CONVERTER=/path/to/nablarch-testing-converter
+DEST="$CONVERTER/src/test/resources/nablarch/test/tool/converter/ntf-testdata"
+find "$DEST" \( -name '*.xls' -o -name '*.xlsx' \) -delete
+git -c core.quotePath=false ls-files -- 'src/test/*.xls' 'src/test/*.xlsx' | while IFS= read -r f; do
+  mkdir -p "$DEST/$(dirname "${f#src/test/}")" && cp "$f" "$DEST/${f#src/test/}"
+done
+```
+
+写し直したら、次のことを行ってください。
+
+- 上の「写し元のコミット」を更新する。
+- `NtfTestDataExcelToYamlTest` が `${binaryFile:...}` の参照先が見つからずに失敗した場合は、参照先のファイルも同じ相対パスで写す。
+- 登録したシートが読めるようになった場合や、登録したブロックが例外にならなくなった（または原因の例外の型が変わった）場合も、`NtfTestDataExcelToYamlTest` は失敗する。その場合は、`UNCONVERTIBLE_SHEETS`（変換ツールが読めないシート）と `EXCEPTION_BLOCKS`（両方のパーサが例外になるブロック）の登録を見直す。
+
 ## 依存関係
 
 | ライブラリ | 役割 |

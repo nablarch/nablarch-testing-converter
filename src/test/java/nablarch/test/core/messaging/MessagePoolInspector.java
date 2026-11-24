@@ -1,9 +1,12 @@
 package nablarch.test.core.messaging;
 
+import java.util.Map;
+
 import nablarch.test.core.file.FixedLengthFile;
 
 /**
- * {@link MessagePool} が protected で隠している元データへ、テストから到達するための相乗りヘルパ。
+ * {@link MessagePool} の元データ（protected）と FW 制御ヘッダ（パッケージプライベートのメソッドでしか取り出せない）に、
+ * テストからアクセスするための相乗りヘルパ。
  *
  * <p>
  * 送信同期電文の値をフレームワーク本体に読ませて「正解」として取り出すとき、本体
@@ -30,5 +33,15 @@ public final class MessagePoolInspector {
      */
     public static FixedLengthFile sourceOf(MessagePool pool) {
         return pool.getSource();
+    }
+
+    /**
+     * メッセージプールが持つ FW 制御ヘッダを取り出す（パッケージプライベートの {@code getFwHeader()}）。
+     *
+     * @param pool メッセージプール
+     * @return FW 制御ヘッダ
+     */
+    public static Map<String, String> fwHeaderOf(MessagePool pool) {
+        return pool.getFwHeader();
     }
 }
