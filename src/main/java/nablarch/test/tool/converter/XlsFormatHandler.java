@@ -1,11 +1,17 @@
 package nablarch.test.tool.converter;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import nablarch.test.core.reader.PoiXlsReader;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
 import nablarch.test.tool.converter.xls.XlsFormatReader;
@@ -37,12 +43,8 @@ final class XlsFormatHandler implements FormatHandler {
         String basePath = parentOf(bookFile);
         String bookName = ConverterPathResolver.stripExtension(bookFile.getFileName().toString());
 
-        List<String> sheetNames = new ArrayList<>(PoiXlsReader.getSheetNames(bookFile.toFile()));
-        // getSheetNames は順不同のため、出力の再現性のためにソートする
-        sheetNames.sort(null);
-
         List<TestDataSection> sections = new ArrayList<>();
-        for (String sheetName : sheetNames) {
+        for (String sheetName : sheetNames(bookFile)) {
             if (excludeSheets.contains(sheetName)) {
                 // 中間モデル化できないシートは変換対象外
                 continue;
@@ -51,6 +53,36 @@ final class XlsFormatHandler implements FormatHandler {
             sections.addAll(single.getSections());
         }
         return new TestDataContainer(bookName, sections);
+    }
+
+    /**
+     * ブックのシート名を、文字列の昇順に返す。
+     *
+     * <p>
+     * 本体の {@code PoiXlsReader#getSheetNames} は、ファイルのパスをキーにブックをキャッシュし、
+     * ファイルの変更を検知しない。同じ JVM でシートを足したり消したりしたブックを変換し直すと、
+     * 古いシート名が返るため、このメソッドでブックを開いて取る。
+     * 昇順に並べるのは、出力の並びを毎回同じにするためである。
+     * </p>
+     *
+     * @param bookFile ブックのファイル
+     * @return シート名（名前の順）
+     * @throws ConverterException ブックを開けない場合
+     */
+    private static List<String> sheetNames(Path bookFile) {
+        Workbook book;
+        try (InputStream in = Files.newInputStream(bookFile)) {
+            book = WorkbookFactory.create(in);
+        } catch (IOException | InvalidFormatException | RuntimeException e) {
+            // POI は、ブックの壊れ方によってさまざまな実行時例外を送出するため、すべて包んでパスを付ける。
+            throw new ConverterException("failed to open the Excel book: " + bookFile + " (" + e + ")", e);
+        }
+        List<String> names = new ArrayList<>(book.getNumberOfSheets());
+        for (int i = 0; i < book.getNumberOfSheets(); i++) {
+            names.add(book.getSheetName(i));
+        }
+        names.sort(null);
+        return names;
     }
 
     @Override

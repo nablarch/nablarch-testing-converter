@@ -709,7 +709,7 @@ public class RoundTripTest {
     // ======================================================================
 
     /**
-     * XLS 往復: 中間モデル → Excel → 中間モデル。各往復テストにはブック名が一意（本体パーサのキャッシュ衝突回避）。
+     * XLS 往復: 中間モデル → Excel → 中間モデル。
      */
     private TestDataBlock xlsRoundTrip(String book, String sheet, TestDataBlock block) {
         TestDataContainer container = container(book, sheet, block);

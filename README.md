@@ -43,7 +43,7 @@ NTF のこれらのメンバーを変更するときは、変換ツールへの�
 |---|---|
 | `nablarch-testing` | NTF 本体。Excel 形式のテストデータのパーサを再利用する |
 | `nablarch-testing-yaml` | YAML 形式のテストデータの読み込みとスキーマ |
-| `poi-ooxml` | Excel 形式の読み書き（読み込みは NTF の `PoiXlsReader` を通す） |
+| `poi-ooxml` | Excel 形式の読み書き（セルの読み込みは NTF の `PoiXlsReader` を通す） |
 | `snakeyaml-engine` | YAML の値の書き出し（引用符とエスケープ）と、`YamlTestDataValidator` での構文の検査 |
 | `json-schema-validator` | YAML 形式のテストデータのスキーマ検証 |
 | `maven-plugin-api`・`maven-plugin-annotations` | Maven プラグイン |

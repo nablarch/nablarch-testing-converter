@@ -30,10 +30,6 @@ import org.junit.Test;
  * 本アクセサは本体 Parser を空 interpreters で配線し {@code parse → getResult} で
  * 生の本体器を取り出す。各テストは「本体器を返すこと」と「IN 値が記法のまま（未加工）であること」を検証する。
  * </p>
- * <p>
- * 注意：{@link TestDataParsingTemplate} 等は dir/resource をキーとした静的キャッシュを持つため、
- * テストメソッドごとに resource 名を一意にしてキャッシュ衝突を避ける。
- * </p>
  *
  * @author kiyobot
  */

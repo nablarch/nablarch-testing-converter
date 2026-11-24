@@ -37,8 +37,7 @@ import org.junit.Test;
  * <p>
  * 実 Excel を使わず、{@link FakeTestDataReader}に canned な行データを与えて
  * {@link XlsParserAccessor}を駆動し、本体器が中間モデルへ無損失（IN 値が記法のまま）に
- * 写されることを検証する。{@link XlsParserAccessor}内部の静的キャッシュ衝突を避けるため、
- * テストメソッドごとにリソース名を一意にする。
+ * 写されることを検証する。
  * </p>
  *
  * @author kiyobot

@@ -7,6 +7,7 @@ import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,6 +20,9 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 import nablarch.test.core.reader.DataType;
 import nablarch.test.tool.converter.model.FieldDef;
@@ -620,8 +624,7 @@ public class TestDataConverterTest {
      * </p>
      *
      * <p>
-     * 2 回目の変換元は別のディレクトリに置く。本体の {@code PoiXlsReader} はブックをパスで
-     * キャッシュするため、同じ JVM で同じパスのブックを書き換えて読むと、古いシート名が返る。
+     * 変換元のブックは同じパスのまま書き換え、同じ JVM でも書き換えた後のシート名で変換されることを確かめる。
      * </p>
      *
      * @throws IOException 入出力エラー
@@ -635,13 +638,12 @@ public class TestDataConverterTest {
                 Collections.<TestDataBlock>singletonList(sampleTable("ROLES")));
         writeXls(new TestDataContainer("BookA", Arrays.asList(case1, case2)), in);
         TestDataConverter.convert(DataFormat.XLS, DataFormat.YAML, in, out);
-        Path edited = folder.newFolder("edited").toPath();
-        writeXls(new TestDataContainer("BookA", Collections.singletonList(case1)), edited);
+        writeXls(new TestDataContainer("BookA", Collections.singletonList(case1)), in);
 
         // When
         List<String> warnings = convertCapturingWarnings(new ConversionRequest.Builder()
                 .sourceFormat(DataFormat.XLS).targetFormat(DataFormat.YAML)
-                .inputPath(edited).outputPath(out)
+                .inputPath(in).outputPath(out)
                 .overwrite(true)
                 .build());
 
@@ -650,6 +652,97 @@ public class TestDataConverterTest {
         assertThat(warnings.get(0), containsString("[BookA]"));
         assertThat(warnings.get(0), containsString("[case2.yaml]"));
         assertThat("残った YAML は消さない", Files.exists(out.resolve("BookA/case2.yaml")), is(true));
+    }
+
+    /**
+     * Given: シート {@code case1} のブックを YAML へ変換したあと、同じパスのままシート {@code case2} を足したブック。
+     * When : 同じ JVM で、同じ出力先へ {@code overwrite=true} で変換し直す。
+     * Then : 足したシートも変換される（ブックのシート名の一覧をキャッシュしない）。
+     *
+     * @throws IOException 入出力エラー
+     */
+    @Test
+    public void convertsSheetAddedToBookInSameJvm() throws IOException {
+        // Given
+        TestDataSection case1 = new TestDataSection("case1",
+                Collections.<TestDataBlock>singletonList(sampleTable("USERS")));
+        TestDataSection case2 = new TestDataSection("case2",
+                Collections.<TestDataBlock>singletonList(sampleTable("ROLES")));
+        writeXls(new TestDataContainer("BookA", Collections.singletonList(case1)), in);
+        ConversionRequest request = new ConversionRequest.Builder()
+                .sourceFormat(DataFormat.XLS).targetFormat(DataFormat.YAML)
+                .inputPath(in).outputPath(out)
+                .overwrite(true)
+                .build();
+        TestDataConverter.convert(request);
+        writeXls(new TestDataContainer("BookA", Arrays.asList(case1, case2)), in);
+
+        // When
+        TestDataConverter.convert(request);
+
+        // Then
+        assertTable(sampleTable("ROLES"),
+                onlyBlock(new YamlFormatReader().read(out.resolve("BookA").toString(), "case2")));
+    }
+
+    /**
+     * Given: 拡張子が {@code .xlsx} で、中身が Excel のブックでないファイル。
+     * When : XLS→YAML 変換。
+     * Then : ブックのパスを含む {@link ConverterException}。
+     *
+     * @throws IOException 入出力エラー
+     */
+    @Test
+    public void failsWithBookPathWhenBookIsBroken() throws IOException {
+        // Given
+        Path broken = in.resolve("Broken.xlsx");
+        Files.write(broken, "this is not a workbook".getBytes(StandardCharsets.UTF_8));
+
+        // When / Then
+        try {
+            TestDataConverter.convert(DataFormat.XLS, DataFormat.YAML, in, out);
+            fail("ConverterException が送出されるべき");
+        } catch (ConverterException e) {
+            assertThat(e.getMessage(), containsString(broken.toString()));
+        }
+    }
+
+    /**
+     * Given: {@code .xlsx} の形式（zip）だが、ブックの定義（{@code xl/workbook.xml}）が途中で切れているファイル。
+     * When : XLS→YAML 変換。
+     * Then : ブックのパスを含む {@link ConverterException}（POI が送出する実行時例外も包む）。
+     *
+     * @throws IOException 入出力エラー
+     */
+    @Test
+    public void failsWithBookPathWhenBookContentIsBroken() throws IOException {
+        // Given
+        Path valid = folder.newFolder("valid").toPath();
+        writeXls(oneTable("Broken", "data", sampleTable("USERS")), valid);
+        Path broken = in.resolve("Broken.xlsx");
+        try (ZipInputStream src = new ZipInputStream(Files.newInputStream(valid.resolve("Broken.xlsx")));
+             ZipOutputStream dst = new ZipOutputStream(Files.newOutputStream(broken))) {
+            for (ZipEntry entry = src.getNextEntry(); entry != null; entry = src.getNextEntry()) {
+                dst.putNextEntry(new ZipEntry(entry.getName()));
+                if ("xl/workbook.xml".equals(entry.getName())) {
+                    dst.write("<workbook".getBytes(StandardCharsets.UTF_8));
+                } else {
+                    byte[] buffer = new byte[8192];
+                    for (int n = src.read(buffer); n > 0; n = src.read(buffer)) {
+                        dst.write(buffer, 0, n);
+                    }
+                }
+                dst.closeEntry();
+            }
+        }
+
+        // When / Then
+        try {
+            TestDataConverter.convert(DataFormat.XLS, DataFormat.YAML, in, out);
+            fail("ConverterException が送出されるべき");
+        } catch (ConverterException e) {
+            assertThat(e.getMessage(), containsString(broken.toString()));
+        }
     }
 
     /**

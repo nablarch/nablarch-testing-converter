@@ -56,11 +56,6 @@ import org.junit.rules.TemporaryFolder;
  *       {@link XlsFormatWriter} のブックを作らない。</li>
  * </ul>
  *
- * <p>
- * 本体パーサのキャッシュ衝突を避けるため、往復テストはテストごとに一意のブック名・
- * {@link TemporaryFolder} を使う。
- * </p>
- *
  * @author kiyobot
  */
 public class XlsFormatWriterTest {
