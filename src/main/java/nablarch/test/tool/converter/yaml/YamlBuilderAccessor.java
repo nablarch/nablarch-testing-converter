@@ -23,11 +23,17 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
 import nablarch.test.tool.converter.reader.StubDbInfo;
 
 /**
- * 本体の YAML 読み込みを再利用して、生の器（{@link TableData}／{@link DataFile}／{@link MessagePool} 本文）を
- * 取り出すアクセサ。
+ * {@code nablarch-testing-yaml} の YAML 読み込みを再利用して、
+ * 生の器（{@link TableData}／{@link DataFile}／{@link MessagePool} 本文）を取り出すアクセサ。
  *
  * <p>
- * {@code ${...}} などの記法を加工せずに運ぶため、本体のビルダを値加工なし・デフォルト値補完なしで使う。
+ * {@code ${...}} などの記法を加工せずに運ぶため、{@code nablarch-testing-yaml} のビルダを、
+ * 値加工なし・デフォルト値補完なしで使う。
+ * </p>
+ *
+ * <p>
+ * 取り出す各メソッドはファイルを読まず、{@link #loadRawMap} で読んだ Map を受け取る。
+ * 同じファイルを何度も解析しないためである。
  * </p>
  *
  * @author kiyobot
@@ -35,7 +41,8 @@ import nablarch.test.tool.converter.reader.StubDbInfo;
 public class YamlBuilderAccessor {
 
     /**
-     * デフォルトグループ（{@code group_id} 省略）を本体ビルダへ渡すための合成グループ ID。
+     * デフォルトグループ（{@code group_id} 省略）を
+     * {@code nablarch-testing-yaml} のビルダへ渡すための合成グループ ID。
      * 実在のグループ ID を含まない複製 Map の中だけで使うため、値は何でもよい。
      */
     private static final String DEFAULT_GROUP_MARKER = "default-group";
@@ -62,14 +69,20 @@ public class YamlBuilderAccessor {
     }
 
     /**
-     * YAML ファイルのトップレベル Map（原文。記述順を保持）を返す。
+     * YAML ファイルを読み、トップレベル Map（原文。記述順を保持）を返す。
+     *
+     * <p>
+     * {@code nablarch-testing-yaml} の {@link YamlLoader} のキャッシュは使わず、呼ぶたびにファイルを読む。
+     * このキャッシュはファイルのパスだけをキーにし、内容の変化を検知しないため、
+     * 同じ JVM でファイルを書き換えると、書き換える前の内容を返すからである。
+     * </p>
      *
      * @param path     取得元パス
      * @param resource リソース名（拡張子なし）
      * @return YAML トップレベル Map（空ファイルの場合は空 Map）
      */
     public Map<String, Object> loadRawMap(String path, String resource) {
-        return YamlLoader.load(path, resource);
+        return YamlLoader.loadWithoutCache(path, resource);
     }
 
     /**
@@ -87,16 +100,15 @@ public class YamlBuilderAccessor {
     /**
      * テーブルデータを、デフォルト値を補完せずに取り出す。
      *
+     * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param resource リソース名
      * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）
      * @param type     データタイプ（{@link DataType#SETUP_TABLE_DATA}／
      *                 {@link DataType#EXPECTED_TABLE_DATA}／{@link DataType#EXPECTED_COMPLETED}）
      * @return テーブルデータ一覧
      * @throws IllegalArgumentException データタイプがテーブル系でない場合
      */
-    public List<TableData> readTables(String path, String resource, String groupId, DataType type) {
-        Map<String, Object> yaml = loadRawMap(path, resource);
+    public List<TableData> readTables(Map<String, Object> yaml, String path, String groupId, DataType type) {
         return tableBuilder.buildTableDataList(
                 yaml, tableSectionKey(type), GroupIdNotation.format(groupId), false, path);
     }
@@ -104,29 +116,27 @@ public class YamlBuilderAccessor {
     /**
      * {@code List<Map<String, String>>}形式（{@code list_maps}）のデータを取り出す。
      *
+     * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param resource リソース名
      * @param id       list_maps エントリの id
      * @return 行データ一覧（見つからない場合は空）
      */
-    public List<Map<String, String>> readListMap(String path, String resource, String id) {
-        Map<String, Object> yaml = loadRawMap(path, resource);
+    public List<Map<String, String>> readListMap(Map<String, Object> yaml, String path, String id) {
         return tableBuilder.buildListMapRows(yaml, id, path);
     }
 
     /**
      * ファイル（固定長／可変長）を取り出す。
      *
+     * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param resource リソース名
      * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）
      * @param type     データタイプ（{@link DataType#SETUP_FIXED}／{@link DataType#EXPECTED_FIXED}／
      *                 {@link DataType#SETUP_VARIABLE}／{@link DataType#EXPECTED_VARIABLE}）
      * @return ファイル一覧
      * @throws IllegalArgumentException データタイプがファイル系でない場合
      */
-    public List<DataFile> readFiles(String path, String resource, String groupId, DataType type) {
-        Map<String, Object> yaml = loadRawMap(path, resource);
+    public List<DataFile> readFiles(Map<String, Object> yaml, String path, String groupId, DataType type) {
         return fileBuilder.buildDataFileList(
                 yaml, fileSectionKey(type), GroupIdNotation.format(groupId), path);
     }
@@ -134,28 +144,27 @@ public class YamlBuilderAccessor {
     /**
      * メッセージ（{@link DataType#MESSAGE}）を取り出す。
      *
+     * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param resource リソース名
      * @param id       メッセージ ID
      * @return 本文と FW 制御ヘッダ。対象が存在しない場合は {@code null}
      */
-    public MessageContent readMessage(String path, String resource, String id) {
-        Map<String, Object> yaml = loadRawMap(path, resource);
+    public MessageContent readMessage(Map<String, Object> yaml, String path, String id) {
         return messageBuilder.buildMessageContent(yaml, YamlSection.KEY_MESSAGES, id, true, path);
     }
 
     /**
      * 送信同期メッセージ（要求/応答電文 4 種）のうち、指定グループに属する本文を取り出す。
      *
+     * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param resource リソース名
      * @param groupId  グループ ID（{@code [ ]} を付けない値）。{@code null} はデフォルトグループ
      * @param type     データタイプ（送信系 4 種のいずれか）
      * @return 本文（固定長ファイルの器）一覧（記述順。対象が無ければ空）
      * @throws IllegalArgumentException データタイプが送信系でない場合
      */
-    public List<FixedLengthFile> readSendSyncMessages(String path, String resource, String groupId, DataType type) {
-        Map<String, Object> yaml = loadRawMap(path, resource);
+    public List<FixedLengthFile> readSendSyncMessages(Map<String, Object> yaml, String path, String groupId,
+                                                      DataType type) {
         String sectionKey = sendSyncSectionKey(type);
         if (groupId == null) {
             return messageBuilder.buildSendSyncBodies(
@@ -168,8 +177,8 @@ public class YamlBuilderAccessor {
      * {@code group_id} を省略したエントリだけを残し、合成グループ ID（{@link #DEFAULT_GROUP_MARKER}）を
      * 付けた複製 Map を組み立てる。
      * <p>
-     * 本体は {@code group_id} を持つエントリしか返さないため、省略したエントリを記法どおり
-     * デフォルトグループとして読むにはこの前処理が要る。
+     * {@code nablarch-testing-yaml} のビルダは {@code group_id} を持つエントリしか返さないため、
+     * 省略したエントリを記法どおりデフォルトグループとして読むにはこの前処理が要る。
      * </p>
      *
      * @param yaml       トップレベル Map

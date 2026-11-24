@@ -373,6 +373,35 @@ public class TestDataConverterTest {
     }
 
     /**
+     * Given: YAML→YAML で 1 回変換した後、入力の YAML を同じパスのまま書き換える。
+     * When : 同じ JVM で、overwrite=true でもう一度変換する。
+     * Then : 書き換えた後の内容が出力される（入力の YAML の読み込み結果をキャッシュしない）。
+     *
+     * @throws IOException 入出力エラー
+     */
+    @Test
+    public void reconvertsRewrittenYamlInSameJvm() throws IOException {
+        // Given
+        writeYaml(oneTable("BookB", "data", sampleTable("USERS")), in.resolve("BookB"));
+        ConversionRequest request = new ConversionRequest.Builder()
+                .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.YAML)
+                .inputPath(in).outputPath(out)
+                .overwrite(true)
+                .build();
+        TestDataConverter.convert(request);
+        TableDataBlock rewritten = new TableDataBlock(DataType.SETUP_TABLE_DATA, "", "USERS",
+                row("USER_NAME", "ROLE"), Arrays.asList(row("bob", "guest")));
+        writeYaml(oneTable("BookB", "data", rewritten), in.resolve("BookB"));
+
+        // When
+        int count = TestDataConverter.convert(request);
+
+        // Then
+        assertThat(count, is(1));
+        assertTable(rewritten, onlyBlock(new YamlFormatReader().read(out.resolve("BookB").toString(), "data")));
+    }
+
+    /**
      * Given: 入力ディレクトリが存在しない。
      * When : 変換。
      * Then : ConverterException。

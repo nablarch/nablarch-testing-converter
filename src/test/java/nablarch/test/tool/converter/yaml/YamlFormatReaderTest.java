@@ -34,7 +34,7 @@ import org.junit.Test;
  * 本リーダは本体 YAML ビルダ（{@link YamlBuilderAccessor} 経由）で構造を得て、{@code loadRawMap} の
  * 順序保持 Map から原文を復元し中間モデルへ写す。各テストは {@code loadRawMap} のみを差し替えた
  * アクセサ（{@link #reader(Map)}）を用い、本体の実ビルダを通る統合テストとしてブロックの内容を検証する
- * （{@code read*} は内部で {@code loadRawMap} を呼ぶため、差し替え一点で器も原文も同一の in-memory Map から駆動する）。
+ * （リーダは {@code loadRawMap} で 1 回だけ読み、その Map を {@code read*} に渡すため、差し替え一点で器も原文も同一の in-memory Map から駆動する）。
  * </p>
  *
  * @author kiyobot
@@ -408,7 +408,7 @@ public class YamlFormatReaderTest {
 
             @Override
             public nablarch.test.core.reader.yaml.MessageContent readMessage(
-                    String path, String resource, String id) {
+                    Map<String, Object> loaded, String path, String id) {
                 return null;
             }
         };
@@ -535,6 +535,35 @@ public class YamlFormatReaderTest {
     }
 
     @Test
+    public void read_loadsFileOnlyOnce() {
+        // Given: 複数のセクション・グループを持つ 1 ファイル。読み込み（loadRawMap）の回数を数える
+        final Map<String, Object> yaml = map(
+                "setup_tables", list(
+                        map("group_id", "g1", "table", "t1", "rows", list(map("c", "1"))),
+                        map("group_id", "g2", "table", "t1", "rows", list(map("c", "2")))),
+                "list_maps", list(map("id", "lm", "rows", list(map("k", "v")))),
+                "setup_files", list(fixedFileEntry("g1", "a.dat"), fixedFileEntry("g2", "b.dat")),
+                "messages", list(map("id", "M", "records", list(
+                        map("fields", list(field("f", "半角英字", "1")), "rows", list(list("v")))))),
+                "response_body_messages", list(sendSyncEntry("g1", "A"), sendSyncEntry("g2", "B")));
+        final int[] loads = {0};
+        YamlBuilderAccessor accessor = new YamlBuilderAccessor() {
+            @Override
+            public Map<String, Object> loadRawMap(String path, String resource) {
+                loads[0]++;
+                return yaml;
+            }
+        };
+
+        // When
+        List<TestDataBlock> blocks = blocks(new YamlFormatReader(accessor).read(DIR, RESOURCE));
+
+        // Then: 8 ブロックが組み立てられ、loadRawMap は 1 回だけ呼ばれる
+        assertThat(blocks.size(), is(8));
+        assertThat(loads[0], is(1));
+    }
+
+    @Test
     public void read_namesContainerAndSectionByResourceName() {
         // When
         TestDataContainer container = reader(map()).read(DIR, RESOURCE);
@@ -564,7 +593,8 @@ public class YamlFormatReaderTest {
             }
 
             @Override
-            public List<DataFile> readFiles(String path, String resource, String groupId, DataType type) {
+            public List<DataFile> readFiles(Map<String, Object> loaded, String path, String groupId,
+                                            DataType type) {
                 return new ArrayList<DataFile>();
             }
         };
@@ -580,8 +610,8 @@ public class YamlFormatReaderTest {
 
     @Test
     public void read_fragmentRecordMismatch_failsFast() {
-        // Given: 器が 2 断片を生成する Map（reader 内部の read* 用）に対し、
-        //        reader がトップレベルで読む原文は records 1 件 ＝ 断片数と不整合
+        // Given: 器（readFiles）は records 2 件の Map から組み立て、reader が読む原文は records 1 件にして、
+        //        断片数とレコード数を食い違わせる
         final Map<String, Object> oneRecord = map(
                 "setup_files", list(map("path", "f.dat", "type", "fixed",
                         "records", list(map("fields", list(field("a", "半角英字", "1")), "rows", list(list("p")))))));
@@ -591,12 +621,15 @@ public class YamlFormatReaderTest {
                                 map("fields", list(field("a", "半角英字", "1")), "rows", list(list("p"))),
                                 map("fields", list(field("b", "半角英字", "1")), "rows", list(list("q")))))));
         YamlBuilderAccessor accessor = new YamlBuilderAccessor() {
-            private int calls = 0;
-
             @Override
             public Map<String, Object> loadRawMap(String path, String resource) {
-                // 1 回目（reader トップレベル）は records 1 件、2 回目以降（read* 内部）は 2 件。
-                return calls++ == 0 ? oneRecord : twoRecords;
+                return oneRecord;
+            }
+
+            @Override
+            public List<DataFile> readFiles(Map<String, Object> yaml, String path, String groupId,
+                                            DataType type) {
+                return super.readFiles(twoRecords, path, groupId, type);
             }
         };
 

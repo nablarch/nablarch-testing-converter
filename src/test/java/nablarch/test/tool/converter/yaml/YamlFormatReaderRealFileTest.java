@@ -6,6 +6,9 @@ import static org.hamcrest.CoreMatchers.nullValue;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -31,7 +34,7 @@ import org.junit.rules.TemporaryFolder;
  * 中間モデルのフィールド・件数（0 件・1 件・複数件）を担保するテスト。
  *
  * <p>
- * {@code YamlFormatReaderTest} 20 件は {@code loadRawMap} を in-memory {@code Map} へ差し替える経路であり、
+ * {@code YamlFormatReaderTest} は {@code loadRawMap} を in-memory {@code Map} へ差し替える経路であり、
  * YAML テキストのパースとスキーマ検証を通らない。本クラスは {@link YamlFixture} が書き出した
  * 実 {@code .yaml} を入力とし、本番配線の {@link YamlFormatReader} を通す。
  * </p>
@@ -67,6 +70,45 @@ public class YamlFormatReaderRealFileTest {
      */
     private Path dir() {
         return folder.getRoot().toPath();
+    }
+
+    // ------------------------------------------------------------------ 読み直し
+
+    /**
+     * Given: 同じパスの {@code .yaml} を 1 回読んだ後、内容を書き換える。
+     * When : 同じ {@link YamlFormatReader} で、同じパスをもう一度 {@code read}。
+     * Then : 書き換えた後の内容が読まれる（読み込み結果をキャッシュしない）。
+     *
+     * @throws IOException 入出力エラー
+     */
+    @Test
+    public void read_sameFileAfterRewrite_returnsRewrittenContent() throws IOException {
+        // Given
+        Path file = dir().resolve("testdata.yaml");
+        YamlFormatReader reader = new YamlFormatReader();
+        Files.write(file, tableYaml("1").getBytes(StandardCharsets.UTF_8));
+        reader.read(dir().toString(), "testdata");
+        Files.write(file, tableYaml("2").getBytes(StandardCharsets.UTF_8));
+
+        // When
+        TestDataContainer container = reader.read(dir().toString(), "testdata");
+
+        // Then
+        TableDataBlock table = (TableDataBlock) container.getSections().get(0).getBlocks().get(0);
+        assertThat(table.getRows(), is(Collections.singletonList(Collections.singletonList("2"))));
+    }
+
+    /**
+     * テーブル T1 に、カラム C の行を 1 行だけ書いた YAML を返す。
+     *
+     * @param value カラム C の値
+     * @return YAML テキスト
+     */
+    private static String tableYaml(String value) {
+        return "setup_tables:\n"
+                + "  - table: \"T1\"\n"
+                + "    rows:\n"
+                + "      - C: \"" + value + "\"\n";
     }
 
     // ------------------------------------------------------------------ データタイプ

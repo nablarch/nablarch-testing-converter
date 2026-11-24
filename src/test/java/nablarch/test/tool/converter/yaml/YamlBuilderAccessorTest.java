@@ -49,7 +49,8 @@ public class YamlBuilderAccessorTest {
     public void readTables_setup_returnsRawTableData() {
         // Given: setup_tables の users（${...}・null・""・${binaryFile:} を含む）
         // When
-        List<TableData> tables = sut.readTables(DIR, "YamlBuilderAccessorTest/tables", "", DataType.SETUP_TABLE_DATA);
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables");
+        List<TableData> tables = sut.readTables(yaml, DIR, "", DataType.SETUP_TABLE_DATA);
 
         // Then: 1 テーブル・値は記法のまま（binaryFile は HexString へ解決されない）
         assertThat(tables.size(), is(1));
@@ -65,9 +66,9 @@ public class YamlBuilderAccessorTest {
     public void readTables_expectedWithGroup_filtersByGroupId() {
         // Given: expected_tables の orders（group_id=case01）
         // When: 生値のグループ ID で取得（上流へ渡す直前にアクセサが整形する）
-        List<TableData> match = sut.readTables(DIR, "YamlBuilderAccessorTest/tables", "case01",
+        List<TableData> match = sut.readTables(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables"), DIR, "case01",
                 DataType.EXPECTED_TABLE_DATA);
-        List<TableData> noMatch = sut.readTables(DIR, "YamlBuilderAccessorTest/tables", "other",
+        List<TableData> noMatch = sut.readTables(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables"), DIR, "other",
                 DataType.EXPECTED_TABLE_DATA);
 
         // Then
@@ -80,7 +81,7 @@ public class YamlBuilderAccessorTest {
     public void readTables_completed_doesNotFillDefaults() {
         // Given: expected_complete_tables の items
         // When: 補完なしで取得（fillDefaultValues が走れば StubDbInfo の番人メソッドが発火し例外になる）
-        List<TableData> tables = sut.readTables(DIR, "YamlBuilderAccessorTest/tables", "",
+        List<TableData> tables = sut.readTables(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables"), DIR, "",
                 DataType.EXPECTED_COMPLETED);
 
         // Then: 例外なく取得でき、値は記法のまま＝補完が走っていない
@@ -95,7 +96,7 @@ public class YamlBuilderAccessorTest {
         // (no setup)
         // When
         try {
-            sut.readTables(DIR, "YamlBuilderAccessorTest/tables", "", DataType.LIST_MAP);
+            sut.readTables(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables"), DIR, "", DataType.LIST_MAP);
             fail("should throw");
         } catch (IllegalArgumentException e) {
             // Then
@@ -108,7 +109,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        List<Map<String, String>> rows = sut.readListMap(DIR, "YamlBuilderAccessorTest/tables", "lm1");
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/tables");
+        List<Map<String, String>> rows = sut.readListMap(yaml, DIR, "lm1");
 
         // Then: 2 行・値は記法のまま・null 保持
         assertThat(rows.size(), is(2));
@@ -125,7 +127,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        List<DataFile> files = sut.readFiles(DIR, "YamlBuilderAccessorTest/files", "", DataType.SETUP_FIXED);
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/files");
+        List<DataFile> files = sut.readFiles(yaml, DIR, "", DataType.SETUP_FIXED);
 
         // Then: 固定長 1 件・ディレクティブ・フィールド名・値が記法のまま
         assertThat(files.size(), is(1));
@@ -144,7 +147,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        List<DataFile> files = sut.readFiles(DIR, "YamlBuilderAccessorTest/files", "", DataType.EXPECTED_VARIABLE);
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/files");
+        List<DataFile> files = sut.readFiles(yaml, DIR, "", DataType.EXPECTED_VARIABLE);
 
         // Then: 可変長 1 件・値は記法のまま
         assertThat(files.size(), is(1));
@@ -160,7 +164,7 @@ public class YamlBuilderAccessorTest {
         // (no setup)
         // When
         try {
-            sut.readFiles(DIR, "YamlBuilderAccessorTest/files", "", DataType.MESSAGE);
+            sut.readFiles(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/files"), DIR, "", DataType.MESSAGE);
             fail("should throw");
         } catch (IllegalArgumentException e) {
             // Then
@@ -177,7 +181,7 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        MessageContent content = sut.readMessage(DIR, "YamlBuilderAccessorTest/messages", "RM01");
+        MessageContent content = sut.readMessage(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/messages"), DIR, "RM01");
 
         // Then: FW ヘッダは文字列化のみ（${...} は未加工）・本文も記法のまま
         assertNotNull(content);
@@ -193,7 +197,7 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When / Then
-        assertNull(sut.readMessage(DIR, "YamlBuilderAccessorTest/messages", "ABSENT"));
+        assertNull(sut.readMessage(sut.loadRawMap(DIR, "YamlBuilderAccessorTest/messages"), DIR, "ABSENT"));
     }
 
     // ------------------------------------------------------------------------
@@ -205,7 +209,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When: case1 グループ（MSG1・MSG2）を取得
-        List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "case1",
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+        List<FixedLengthFile> bodies = sut.readSendSyncMessages(yaml, DIR, "case1",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
 
         // Then: 2 件・path は id・値は記法のまま
@@ -238,7 +243,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When: グループ ID 省略（＝デフォルトグループ）を取得
-        List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", null,
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+        List<FixedLengthFile> bodies = sut.readSendSyncMessages(yaml, DIR, null,
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
 
         // Then: group_id を持たない 2 件だけが記述順で返る
@@ -269,7 +275,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "case2",
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+        List<FixedLengthFile> bodies = sut.readSendSyncMessages(yaml, DIR, "case2",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
 
         // Then
@@ -295,7 +302,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (sendSync.yaml は expected_request_header_messages しか持たない)
         // When
-        List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", null,
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+        List<FixedLengthFile> bodies = sut.readSendSyncMessages(yaml, DIR, null,
                 DataType.EXPECTED_REQUEST_BODY_MESSAGES);
 
         // Then
@@ -307,7 +315,8 @@ public class YamlBuilderAccessorTest {
         // Given
         // (no setup)
         // When
-        List<FixedLengthFile> bodies = sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "absent",
+        Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+        List<FixedLengthFile> bodies = sut.readSendSyncMessages(yaml, DIR, "absent",
                 DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
         // Then
         assertThat(bodies.size(), is(0));
@@ -319,7 +328,8 @@ public class YamlBuilderAccessorTest {
         // (no setup)
         // When
         try {
-            sut.readSendSyncMessages(DIR, "YamlBuilderAccessorTest/sendSync", "case1", DataType.MESSAGE);
+            Map<String, Object> yaml = sut.loadRawMap(DIR, "YamlBuilderAccessorTest/sendSync");
+            sut.readSendSyncMessages(yaml, DIR, "case1", DataType.MESSAGE);
             fail("should throw");
         } catch (IllegalArgumentException e) {
             // Then

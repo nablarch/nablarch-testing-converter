@@ -60,32 +60,12 @@ final class YamlFixture {
     /**
      * YAML テキストを実ファイルへ書き出し、本番配線の {@link YamlFormatReader} で読む。
      *
-     * <p>
-     * <b>{@link nablarch.test.core.reader.yaml.YamlLoader} は、ファイルのパスをキーに読み込み結果をキャッシュし、
-     * 内容の変化を検知しない。</b>
-     * 本フィクスチャを使うテストはすべて {@link org.junit.rules.TemporaryFolder} が用意するテストごとに別の
-     * ディレクトリへ書く。そのため、前のテストメソッドで書いた内容が読まれることはない。
-     * </p>
-     *
-     * <p>
-     * <b>1 つのテストメソッドの中で 2 回呼ぶと {@link IllegalStateException} で止まる。</b>
-     * 書き出し先が固定名（{@link #RESOURCE}{@code .yaml}）であるため、2 回目は同じパスになり
-     * ローダのキャッシュが<b>1 回目のパース結果を返す</b> —— すなわち 2 回目に書いた YAML は
-     * 読まれないまま緑になる。黙って誤った観測をするより止めるほうがよいので、
-     * 既に書き出し済みなら例外にする。2 パターン読みたい場合はテストメソッドを分けること。
-     * </p>
-     *
      * @param dir      書き出し先ディレクトリ
      * @param yamlText YAML テキスト
      * @return 中間モデル
      */
     static TestDataContainer read(Path dir, String yamlText) {
         Path file = dir.resolve(RESOURCE + EXTENSION);
-        if (Files.exists(file)) {
-            throw new IllegalStateException("fixture already written in this test: " + file
-                    + " — 同一テストメソッド内の 2 回目の read はローダのキャッシュが 1 回目の結果を返すため、"
-                    + "テストメソッドを分けること");
-        }
         try {
             Files.createDirectories(dir);
             Files.write(file, yamlText.getBytes(StandardCharsets.UTF_8));

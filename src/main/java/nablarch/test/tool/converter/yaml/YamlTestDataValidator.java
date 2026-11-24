@@ -291,7 +291,7 @@ public class YamlTestDataValidator {
 
     /**
      * YAML テキストを解析しトップレベル Map を返す。Map でない場合は {@code null}。
-     * 本体と同じ読み込み設定（{@link YamlLoader#loadSettings()}）を使う。
+     * {@code nablarch-testing-yaml} と同じ読み込み設定（{@link YamlLoader#loadSettings()}）を使う。
      *
      * @throws YamlEngineException 不正構文・キー重複
      */

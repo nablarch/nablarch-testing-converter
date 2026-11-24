@@ -398,8 +398,7 @@ public class YamlFormatWriterModelTest {
     public void restoresAllFourFileDataTypesThroughRealReader() throws IOException {
         for (DataType type : Arrays.asList(DataType.SETUP_VARIABLE, DataType.EXPECTED_FIXED,
                 DataType.EXPECTED_VARIABLE, DataType.SETUP_FIXED)) {
-            // Given: YamlLoader は、ファイルのパスをキーに読み込み結果をキャッシュし、内容の変化を検知しない。
-            // 同じパスへ書き直すと 1 回目に書いた内容が読まれるため、データ型ごとに別のディレクトリへ書く。
+            // Given
             File dir = folder.newFolder(type.name());
             FileDataBlock block = new FileDataBlock(type, "", "f.dat", map(),
                     Collections.singletonList(

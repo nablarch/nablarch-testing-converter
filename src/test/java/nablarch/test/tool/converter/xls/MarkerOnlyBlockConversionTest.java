@@ -177,7 +177,7 @@ public class MarkerOnlyBlockConversionTest {
      * @return 行（キー → 値）の一覧
      */
     private static List<Map<String, Object>> loadListMapRows(Path dir) {
-        Map<String, Object> yaml = YamlLoader.load(dir.toAbsolutePath().toString(), SHEET);
+        Map<String, Object> yaml = YamlLoader.loadWithoutCache(dir.toAbsolutePath().toString(), SHEET);
         List<?> entries = (List<?>) yaml.get("list_maps");
         assertThat("list_maps のエントリ数", entries.size(), is(1));
         @SuppressWarnings("unchecked")

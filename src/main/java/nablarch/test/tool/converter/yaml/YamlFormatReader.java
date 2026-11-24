@@ -71,7 +71,7 @@ public class YamlFormatReader implements TestDataFormatReader {
         Map<String, Object> yaml = accessor.loadRawMap(basePath, resourceName);
         List<TestDataBlock> blocks = new ArrayList<>();
         for (String key : yaml.keySet()) {
-            addBlocksForSection(basePath, resourceName, yaml, key, blocks);
+            addBlocksForSection(basePath, yaml, key, blocks);
         }
         TestDataSection section = new TestDataSection(resourceName, blocks);
         return new TestDataContainer(resourceName, Collections.singletonList(section));
@@ -81,38 +81,37 @@ public class YamlFormatReader implements TestDataFormatReader {
      * 1 セクションキーに対応するブロック群を {@code blocks} へ追加する。未知キーは何もしない。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー
      * @param blocks       追加先
      */
-    private void addBlocksForSection(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addBlocksForSection(String basePath, Map<String, Object> yaml,
                                      String sectionKey, List<TestDataBlock> blocks) {
         if (YamlSection.KEY_SETUP_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.SETUP_TABLE_DATA, blocks);
+            addTableBlocks(basePath, yaml, sectionKey, DataType.SETUP_TABLE_DATA, blocks);
         } else if (YamlSection.KEY_EXPECTED_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.EXPECTED_TABLE_DATA, blocks);
+            addTableBlocks(basePath, yaml, sectionKey, DataType.EXPECTED_TABLE_DATA, blocks);
         } else if (YamlSection.KEY_EXPECTED_COMPLETE_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.EXPECTED_COMPLETED, blocks);
+            addTableBlocks(basePath, yaml, sectionKey, DataType.EXPECTED_COMPLETED, blocks);
         } else if (YamlSection.KEY_LIST_MAPS.equals(sectionKey)) {
-            addListMapBlocks(basePath, resourceName, yaml, blocks);
+            addListMapBlocks(basePath, yaml, blocks);
         } else if (YamlSection.KEY_SETUP_FILES.equals(sectionKey)) {
-            addFileBlocks(basePath, resourceName, yaml, sectionKey, true, blocks);
+            addFileBlocks(basePath, yaml, sectionKey, true, blocks);
         } else if (YamlSection.KEY_EXPECTED_FILES.equals(sectionKey)) {
-            addFileBlocks(basePath, resourceName, yaml, sectionKey, false, blocks);
+            addFileBlocks(basePath, yaml, sectionKey, false, blocks);
         } else if (YamlSection.KEY_MESSAGES.equals(sectionKey)) {
-            addMessageBlocks(basePath, resourceName, yaml, blocks);
+            addMessageBlocks(basePath, yaml, blocks);
         } else if (YamlSection.KEY_EXPECTED_REQUEST_HEADER_MESSAGES.equals(sectionKey)) {
-            addSendSyncBlocks(basePath, resourceName, yaml, sectionKey,
+            addSendSyncBlocks(basePath, yaml, sectionKey,
                     DataType.EXPECTED_REQUEST_HEADER_MESSAGES, blocks);
         } else if (YamlSection.KEY_EXPECTED_REQUEST_BODY_MESSAGES.equals(sectionKey)) {
-            addSendSyncBlocks(basePath, resourceName, yaml, sectionKey,
+            addSendSyncBlocks(basePath, yaml, sectionKey,
                     DataType.EXPECTED_REQUEST_BODY_MESSAGES, blocks);
         } else if (YamlSection.KEY_RESPONSE_HEADER_MESSAGES.equals(sectionKey)) {
-            addSendSyncBlocks(basePath, resourceName, yaml, sectionKey,
+            addSendSyncBlocks(basePath, yaml, sectionKey,
                     DataType.RESPONSE_HEADER_MESSAGES, blocks);
         } else if (YamlSection.KEY_RESPONSE_BODY_MESSAGES.equals(sectionKey)) {
-            addSendSyncBlocks(basePath, resourceName, yaml, sectionKey,
+            addSendSyncBlocks(basePath, yaml, sectionKey,
                     DataType.RESPONSE_BODY_MESSAGES, blocks);
         }
     }
@@ -125,16 +124,15 @@ public class YamlFormatReader implements TestDataFormatReader {
      * テーブル系ブロックを写す。マーカーカラムだけのエントリを除き、本体の読み込み結果をそのまま用いる。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー
      * @param type         データタイプ（テーブル系）
      * @param blocks       追加先
      */
-    private void addTableBlocks(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addTableBlocks(String basePath, Map<String, Object> yaml,
                                String sectionKey, DataType type, List<TestDataBlock> blocks) {
         for (String groupId : groupIdsInOrder(yaml, sectionKey)) {
-            List<TableData> tables = accessor.readTables(basePath, resourceName, groupId, type);
+            List<TableData> tables = accessor.readTables(yaml, basePath, groupId, type);
             List<Map<String, Object>> entries = entriesForGroupId(yaml, sectionKey, groupId);
             for (int t = 0; t < tables.size(); t++) {
                 TableData table = tables.get(t);
@@ -172,11 +170,10 @@ public class YamlFormatReader implements TestDataFormatReader {
      * LIST_MAP ブロックを写す。カラムの並びだけ原文（YAML 記述順）から復元する。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param blocks       追加先
      */
-    private void addListMapBlocks(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addListMapBlocks(String basePath, Map<String, Object> yaml,
                                   List<TestDataBlock> blocks) {
         for (Object entryObj : YamlSection.getList(yaml, YamlSection.KEY_LIST_MAPS)) {
             Map<String, Object> entry = YamlSection.castMap(entryObj);
@@ -187,7 +184,7 @@ public class YamlFormatReader implements TestDataFormatReader {
                         rawRows(entry, markerColumns)));
                 continue;
             }
-            List<Map<String, String>> mapRows = accessor.readListMap(basePath, resourceName, id);
+            List<Map<String, String>> mapRows = accessor.readListMap(yaml, basePath, id);
             List<String> orderedColumns = nonMarkerColumns(entry);
             List<List<String>> rows = new ArrayList<>(mapRows.size());
             for (Map<String, String> mapRow : mapRows) {
@@ -209,18 +206,17 @@ public class YamlFormatReader implements TestDataFormatReader {
      * ファイル系ブロックを写す。本体の {@link DataFile} と同じグループの原文エントリは 1:1 同順で対応する。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー（{@code setup_files}／{@code expected_files}）
      * @param setup        セットアップ系なら真、期待値系なら偽
      * @param blocks       追加先
      */
-    private void addFileBlocks(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addFileBlocks(String basePath, Map<String, Object> yaml,
                               String sectionKey, boolean setup, List<TestDataBlock> blocks) {
         // 固定長／可変長は同一セクションのため、セクション解決用の代表値として使う。
         DataType representativeType = setup ? DataType.SETUP_FIXED : DataType.EXPECTED_FIXED;
         for (String groupId : groupIdsInOrder(yaml, sectionKey)) {
-            List<DataFile> files = accessor.readFiles(basePath, resourceName, groupId, representativeType);
+            List<DataFile> files = accessor.readFiles(yaml, basePath, groupId, representativeType);
             List<Map<String, Object>> entries = entriesForGroupId(yaml, sectionKey, groupId);
             requireSameSize(files.size(), entries.size(), sectionKey, groupId);
             for (int i = 0; i < files.size(); i++) {
@@ -244,16 +240,15 @@ public class YamlFormatReader implements TestDataFormatReader {
      * MESSAGE ブロックを写す。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param blocks       追加先
      */
-    private void addMessageBlocks(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addMessageBlocks(String basePath, Map<String, Object> yaml,
                                   List<TestDataBlock> blocks) {
         for (Object entryObj : YamlSection.getList(yaml, YamlSection.KEY_MESSAGES)) {
             Map<String, Object> entry = YamlSection.castMap(entryObj);
             String id = YamlSection.toStr(entry.get(YamlSection.FIELD_ID));
-            MessageContent content = accessor.readMessage(basePath, resourceName, id);
+            MessageContent content = accessor.readMessage(yaml, basePath, id);
             if (content == null) {
                 continue;
             }
@@ -273,16 +268,15 @@ public class YamlFormatReader implements TestDataFormatReader {
      * 送信系ブロックを写す。本体には {@code group_id} 省略（デフォルトグループ）を {@code null} で渡す。
      *
      * @param basePath     ディレクトリ
-     * @param resourceName リソース名
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー（送信系 4 種）
      * @param type         データタイプ（送信系 4 種）
      * @param blocks       追加先
      */
-    private void addSendSyncBlocks(String basePath, String resourceName, Map<String, Object> yaml,
+    private void addSendSyncBlocks(String basePath, Map<String, Object> yaml,
                                   String sectionKey, DataType type, List<TestDataBlock> blocks) {
         for (String rawGroup : rawGroupsInOrder(yaml, sectionKey)) {
-            List<FixedLengthFile> bodies = accessor.readSendSyncMessages(basePath, resourceName, rawGroup, type);
+            List<FixedLengthFile> bodies = accessor.readSendSyncMessages(yaml, basePath, rawGroup, type);
             List<Map<String, Object>> entries = entriesForRawGroup(yaml, sectionKey, rawGroup);
             requireSameSize(bodies.size(), entries.size(), sectionKey, rawGroup);
             for (int i = 0; i < bodies.size(); i++) {
