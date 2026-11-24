@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import nablarch.test.core.reader.DataType;
+import nablarch.test.tool.converter.DefaultDirectivesFixture;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -432,9 +434,9 @@ public class YamlFormatReaderRealFileTest {
      * Then : {@code directives} は空にならず、器が注入する {@code file-type} を持つ。
      *
      * <p>
-     * 注入されるキーは<b>ファイル種別で違う</b>。固定長は {@code {file-type=Fixed}} の 1 件だが、
-     * 可変長は {@code {file-type=Variable, field-separator=,}} の 2 件になる。
-     * 本テストは固定長で 1 件であることを固定する。{@code directives} が空にならないという結論は両種別で成り立つ。
+     * 器が注入するキーはファイル種別で違う（固定長は {@code file-type} だけ、可変長は {@code file-type} と
+     * {@code field-separator}）。ただし、書いていない {@code field-separator} は出力しないため、出力はどちらも
+     * {@code file-type} の 1 件になる。本テストは固定長で 1 件であることを固定する。
      * </p>
      *
      * <p>
@@ -570,13 +572,14 @@ public class YamlFormatReaderRealFileTest {
     /**
      * Given: {@code directives} を書かない<b>可変長</b>ファイルエントリ。
      * When : 実 {@code .yaml} を {@code read}。
-     * Then : 器が {@code file-type} に加えて {@code field-separator} も注入するため、
-     *        {@code directives} は 2 件になる。
+     * Then : 器は {@code file-type} と {@code field-separator} を注入するが、書いていない
+     *        {@code field-separator} は出さないため、{@code directives} は {@code file-type} の 1 件だけになる。
      *
      * <p>
-     * {@link #readsInjectedFileTypeDirectiveEvenWhenDirectivesAreOmittedInFile}（固定長・1 件）との
-     * 差を固定する。「{@code directives} 空は到達不能」という結論は両種別で成り立つが、
-     * <b>注入されるキーはファイル種別で違う</b>。
+     * {@link #readsInjectedFileTypeDirectiveEvenWhenDirectivesAreOmittedInFile}（固定長）と同じく、
+     * 「{@code directives} 空は到達不能」という結論が可変長でも成り立つことを固定する。
+     * 器が注入する {@code field-separator} を書き出すと、実行時にプロジェクトの既定値
+     * （{@code variableLengthDirectives}）を上書きしてしまうため、書いたときだけ出す。
      * </p>
      *
      * <p>担保する観点: {@code FileDataBlock}／{@code fileType} 可変長／{@code directives} 空が到達不能であることの根拠
@@ -598,11 +601,93 @@ public class YamlFormatReaderRealFileTest {
         // Then
         FileDataBlock block = YamlFixture.onlyBlock(container, FileDataBlock.class);
         assertThat(block.getFileType(), is(FileDataBlock.FileType.VARIABLE));
-        assertThat("可変長では field-separator も注入される", block.getDirectives().size(), is(2));
+        assertThat("器が注入する field-separator は出さない", block.getDirectives().size(), is(1));
         assertThat(block.getDirectives().get("file-type"), is("Variable"));
-        assertThat(block.getDirectives().get("field-separator"), is(","));
         assertThat("省略時は length が null になる（可変長では length を書かない）",
                 block.getRecords().get(0).getFields().get(0).getLength(), is(nullValue()));
+    }
+
+    /**
+     * Given: システムリポジトリに既定のディレクティブ（{@code defaultDirectives}・{@code fixedLengthDirectives}・
+     *        {@code variableLengthDirectives}）を置く。YAML には、{@code text-encoding} だけを書いた固定長、
+     *        {@code field-separator} だけを書いた可変長、{@code directives} を書かない {@code MESSAGE} と
+     *        {@code response_body_messages} を並べる。
+     * When : 実 {@code .yaml} を {@code read}。
+     * Then : どのブロックのディレクティブも、書いたものと {@code file-type} だけになる。
+     *        既定のディレクティブと同じ名前を書いた場合も、値は既定値ではなく、書いた値になる。
+     *
+     * <p>
+     * 担保する観点: 本体が取り込む既定のディレクティブを、ブロックに書かれた値として出力しないこと（出力すると、
+     * テストの実行時にプロジェクトの既定値に従うはずだったブロックが、変換したときの値で読まれてしまう）。
+     * ファイル系・{@code MESSAGE}・送信同期の 3 つの経路を通す。
+     * </p>
+     */
+    @Test
+    public void readsOnlyWrittenDirectivesEvenWhenRepositoryHasDefaultDirectives() {
+        // Given
+        Map<String, Object> previous = DefaultDirectivesFixture.put();
+        try {
+            // When
+            TestDataContainer container = YamlFixture.read(dir(), ""
+                    + "setup_files:\n"
+                    + "  - path: \"f.dat\"\n"
+                    + "    type: \"fixed\"\n"
+                    + "    directives:\n"
+                    + "      \"text-encoding\": \"EUC-JP\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"f1\", type: \"半角英字\", length: 3}\n"
+                    + "        rows:\n"
+                    + "          - [\"abc\"]\n"
+                    + "  - path: \"v.csv\"\n"
+                    + "    type: \"variable\"\n"
+                    + "    directives:\n"
+                    + "      \"field-separator\": \";\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"f1\", type: \"半角英字\"}\n"
+                    + "        rows:\n"
+                    + "          - [\"abc\"]\n"
+                    + "messages:\n"
+                    + "  - id: \"msg\"\n"
+                    + "    fw_header:\n"
+                    + "      \"requestId\": \"RM01\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"f1\", type: \"半角英字\", length: 3}\n"
+                    + "        rows:\n"
+                    + "          - [\"abc\"]\n"
+                    + "response_body_messages:\n"
+                    + "  - group_id: \"g\"\n"
+                    + "    id: \"RM02\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"f1\", type: \"半角英字\", length: 3}\n"
+                    + "        rows:\n"
+                    + "          - [\"abc\"]\n");
+
+            // Then
+            List<TestDataBlock> blocks = YamlFixture.blocks(container);
+            assertThat("ブロック数", blocks.size(), is(4));
+            Map<String, String> fixed = ((FileDataBlock) blocks.get(0)).getDirectives();
+            assertThat(fixed.get("text-encoding"), is("EUC-JP"));
+            assertThat(fixed.get("file-type"), is("Fixed"));
+            assertThat(fixed.size(), is(2));
+            Map<String, String> variableDirectives = ((FileDataBlock) blocks.get(1)).getDirectives();
+            assertThat(variableDirectives.get("field-separator"), is(";"));
+            assertThat(variableDirectives.get("file-type"), is("Variable"));
+            assertThat(variableDirectives.size(), is(2));
+            MessageDataBlock message = (MessageDataBlock) blocks.get(2);
+            assertThat(message.getDirectives().get("file-type"), is("Fixed"));
+            assertThat(message.getDirectives().size(), is(1));
+            assertThat(message.getFwHeaderFields().get("requestId"), is("RM01"));
+            MessageDataBlock sendSync = (MessageDataBlock) blocks.get(3);
+            assertThat(sendSync.getDataType(), is(DataType.RESPONSE_BODY_MESSAGES));
+            assertThat(sendSync.getDirectives().get("file-type"), is("Fixed"));
+            assertThat(sendSync.getDirectives().size(), is(1));
+        } finally {
+            DefaultDirectivesFixture.restore(previous);
+        }
     }
 
     /**

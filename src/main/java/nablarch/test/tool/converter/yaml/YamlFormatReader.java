@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import nablarch.test.core.db.TableData;
 import nablarch.test.core.file.DataFile;
@@ -226,7 +227,7 @@ public class YamlFormatReader implements TestDataFormatReader {
                 FileDataBlock.FileType fileType = file instanceof FixedLengthFile
                         ? FileDataBlock.FileType.FIXED : FileDataBlock.FileType.VARIABLE;
                 blocks.add(new FileDataBlock(fileDataType(setup, fileType), groupId, view.getPath(),
-                        toStringDirectives(view.getDirectives()),
+                        directivesOf(view, entry),
                         toRecordLayouts(view, records(entry))));
             }
         }
@@ -254,7 +255,7 @@ public class YamlFormatReader implements TestDataFormatReader {
             }
             FileView view = DataFileAccessor.read(content.getBody());
             blocks.add(new MessageDataBlock(DataType.MESSAGE, "", id,
-                    toStringDirectives(view.getDirectives()),
+                    directivesOf(view, entry),
                     new LinkedHashMap<>(content.getFwHeader()),
                     toRecordLayouts(view, records(entry))));
         }
@@ -284,7 +285,7 @@ public class YamlFormatReader implements TestDataFormatReader {
                 Map<String, Object> entry = entries.get(i);
                 FileView view = DataFileAccessor.read(body);
                 blocks.add(new MessageDataBlock(type, rawGroupId(entry), body.getPath(),
-                        toStringDirectives(view.getDirectives()),
+                        directivesOf(view, entry),
                         new LinkedHashMap<>(),
                         toRecordLayouts(view, records(entry))));
             }
@@ -542,6 +543,22 @@ public class YamlFormatReader implements TestDataFormatReader {
             return setup ? DataType.SETUP_FIXED : DataType.EXPECTED_FIXED;
         }
         return setup ? DataType.SETUP_VARIABLE : DataType.EXPECTED_VARIABLE;
+    }
+
+    /**
+     * エントリの {@code directives} に書かれたディレクティブと {@code file-type} を、文字列ディレクティブとして返す。
+     * <p>
+     * YAML では、ブロックに書かれたディレクティブはエントリの {@code directives} にしかない（本体は、既定値を
+     * 先に入れ、ここに書かれた値で上書きする）。
+     * </p>
+     *
+     * @param view  器のビュー
+     * @param entry エントリ Map
+     * @return 文字列ディレクティブ
+     */
+    private static Map<String, String> directivesOf(FileView view, Map<String, Object> entry) {
+        Set<String> writtenNames = YamlSection.castMap(entry.get(YamlSection.FIELD_DIRECTIVES)).keySet();
+        return toStringDirectives(DirectiveUtil.writtenDirectives(view.getDirectives(), writtenNames));
     }
 
     /**

@@ -22,6 +22,7 @@ import java.util.Map;
 
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.XlsParserAccessor;
+import nablarch.test.tool.converter.DefaultDirectivesFixture;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -578,7 +579,7 @@ public class XlsFormatReaderRealFileTest {
      * When : 実 {@code .xlsx} を {@code read}。
      * Then : データタイプ {@code EXPECTED_VARIABLE} の {@link FileDataBlock}（{@code VARIABLE}）が生成され、
      *        {@code record-separator} はシンボル {@code CRLF} へ逆正規化された値で入る。
-     *        可変長では {@code field-separator} も器の既定値として現れる。
+     *        器が既定値として注入する {@code field-separator} は、Excel に書いていないため現れない。
      *
      * <p>担保する観点: {@code EXPECTED_VARIABLE}／{@code TestDataBlock.groupId}（値あり）／
      * {@code FileDataBlock.directives}（非空）。</p>
@@ -602,10 +603,195 @@ public class XlsFormatReaderRealFileTest {
         assertThat(file.getIdentifier(), is("out.csv"));
         assertThat(file.getFileType(), is(FileDataBlock.FileType.VARIABLE));
         assertThat(file.getDirectives().get("record-separator"), is("CRLF"));
-        // Excel に書いていない file-type / field-separator が器の既定値として現れる（実行時の解釈は変わらない）。
+        // file-type は書いていなくても現れる（器がファイルの種類から必ず設定し、変換ツールも残すため）。
+        // field-separator は書いていないため現れない（出力すると、実行時にプロジェクトの既定値を上書きしてしまう）。
         assertThat(file.getDirectives().get("file-type"), is("Variable"));
-        assertThat(file.getDirectives().get("field-separator"), is(","));
-        assertDirectiveCount(file.getDirectives(), 3);
+        assertThat(file.getDirectives().containsKey("field-separator"), is(false));
+        assertDirectiveCount(file.getDirectives(), 2);
+    }
+
+    /**
+     * Given: システムリポジトリに既定のディレクティブ（{@code defaultDirectives}・{@code fixedLengthDirectives}・
+     *        {@code variableLengthDirectives}）を置く。実 {@code .xlsx} には、{@code text-encoding} だけを書いた
+     *        {@code SETUP_FIXED}、{@code field-separator} だけを書いた {@code SETUP_VARIABLE}、
+     *        ディレクティブを書かない {@code MESSAGE} と {@code RESPONSE_BODY_MESSAGES} を並べる。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : どのブロックのディレクティブも、書いたものと {@code file-type} だけになる。
+     *        既定のディレクティブと同じ名前を書いた場合も、値は既定値ではなく、書いた値になる。
+     *
+     * <p>
+     * 担保する観点: 本体が取り込む既定のディレクティブを、ブロックに書かれた値として出力しないこと（出力すると、
+     * テストの実行時にプロジェクトの既定値に従うはずだったブロックが、変換したときの値で読まれてしまう）。
+     * ファイル系・{@code MESSAGE}・送信同期の 3 つの経路を通す。
+     * </p>
+     */
+    @Test
+    public void readsOnlyWrittenDirectivesEvenWhenRepositoryHasDefaultDirectives() {
+        // Given
+        Map<String, Object> previous = DefaultDirectivesFixture.put();
+        try {
+            book().row(text("SETUP_FIXED=f.dat"))
+                    .row(text("text-encoding"), text("EUC-JP"))
+                    .row(text("data"), text("f1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("3"))
+                    .row(blank(), text("abc"))
+                    .row(text("SETUP_VARIABLE=v.csv"))
+                    .row(text("field-separator"), text(";"))
+                    .row(text("data"), text("f1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("abc"))
+                    .row(text("MESSAGE=msg"))
+                    .row(text("requestId"), text("RM01"))
+                    .row(text("no"), text("f1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("3"))
+                    .row(text("1"), text("abc"))
+                    .row(text("RESPONSE_BODY_MESSAGES[g]=RM02"))
+                    .row(text("no"), text("f1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("3"))
+                    .row(text("1"), text("abc"))
+                    .writeTo(dir());
+
+            // When
+            List<TestDataBlock> blocks = blocks();
+
+            // Then
+            assertThat("ブロック数", blocks.size(), is(4));
+            Map<String, String> fixed = ((FileDataBlock) blocks.get(0)).getDirectives();
+            assertThat(fixed.get("text-encoding"), is("EUC-JP"));
+            assertThat(fixed.get("file-type"), is("Fixed"));
+            assertDirectiveCount(fixed, 2);
+            Map<String, String> variableDirectives = ((FileDataBlock) blocks.get(1)).getDirectives();
+            assertThat(variableDirectives.get("field-separator"), is(";"));
+            assertThat(variableDirectives.get("file-type"), is("Variable"));
+            assertDirectiveCount(variableDirectives, 2);
+            MessageDataBlock message = (MessageDataBlock) blocks.get(2);
+            assertThat(message.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(message.getDirectives(), 1);
+            assertThat(message.getFwHeaderFields().get("requestId"), is("RM01"));
+            MessageDataBlock sendSync = (MessageDataBlock) blocks.get(3);
+            assertThat(sendSync.getDataType(), is(DataType.RESPONSE_BODY_MESSAGES));
+            assertThat(sendSync.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(sendSync.getDirectives(), 1);
+        } finally {
+            DefaultDirectivesFixture.restore(previous);
+        }
+    }
+
+    /**
+     * Given: システムリポジトリに既定のディレクティブを置く。実 {@code .xlsx} には、ディレクティブ名を
+     *        引用符で囲んで書いた {@code SETUP_FIXED}（{@code "text-encoding"}）を置く。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : 本体と同じく引用符を外した名前で読み、書いたディレクティブとして出力される。
+     *
+     * <p>
+     * 担保する観点: 書かれたディレクティブの名前を、本体と同じく解釈したセルで判定すること。
+     * 生のセルで判定すると、引用符で囲んだ名前が書かれていないとみなされ、書いた値が出力から消える。
+     * </p>
+     */
+    @Test
+    public void readsQuotedDirectiveNameAsWritten() {
+        // Given
+        Map<String, Object> previous = DefaultDirectivesFixture.put();
+        try {
+            book().row(text("SETUP_FIXED=f.dat"))
+                    .row(text("\"text-encoding\""), text("UTF-8"))
+                    .row(text("data"), text("f1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("3"))
+                    .row(blank(), text("abc"))
+                    .writeTo(dir());
+
+            // When
+            FileDataBlock file = onlyBlock(FileDataBlock.class);
+
+            // Then
+            assertThat(file.getDirectives().get("text-encoding"), is("UTF-8"));
+            assertThat(file.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(file.getDirectives(), 2);
+        } finally {
+            DefaultDirectivesFixture.restore(previous);
+        }
+    }
+
+    /**
+     * Given: 引用符で囲んだディレクティブ行（{@code "text-encoding"} と {@code UTF-8}）の値が、単一フィールドの
+     *        フィールド名（{@code UTF-8}）と同じ {@code SETUP_FIXED} の実 {@code .xlsx}。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : ディレクティブ行を名前行と取り違えず、レコード種別・型・長さ・値は名前行から後を読み、
+     *        {@code text-encoding} は書いたディレクティブとして出力される。
+     *
+     * <p>
+     * 担保する観点: 名前行の判定でも、本体と同じく先頭セルを解釈してから設定行の名前と比べること。
+     * 生のセルで比べると、引用符で囲んだディレクティブ行の値がフィールド名と同じとき、その行を名前行とみなしてしまう。
+     * </p>
+     */
+    @Test
+    public void doesNotTakeQuotedDirectiveRowForNameRow() {
+        // Given
+        book().row(text("SETUP_FIXED=f.dat"))
+                .row(text("\"text-encoding\""), text("UTF-8"))
+                .row(text("data"), text("UTF-8"))
+                .row(blank(), text("半角英字"))
+                .row(blank(), text("3"))
+                .row(blank(), text("abc"))
+                .writeTo(dir());
+
+        // When
+        FileDataBlock file = onlyBlock(FileDataBlock.class);
+
+        // Then
+        RecordLayout record = file.getRecords().get(0);
+        assertThat(record.getRecordType(), is("data"));
+        assertThat(record.getFields().get(0).getType(), is("半角英字"));
+        assertThat(record.getFields().get(0).getLength(), is("3"));
+        assertThat(record.getRows(), is(Arrays.asList(Arrays.asList("abc"))));
+        assertThat(file.getDirectives().get("text-encoding"), is("UTF-8"));
+        assertDirectiveCount(file.getDirectives(), 2);
+    }
+
+    /**
+     * Given: システムリポジトリの {@code fixedLengthDirectives} に {@code record-separator} を置く。
+     *        実 {@code .xlsx} には、ディレクティブを書かず、2 つ目のレコードの種別名を {@code record-separator}
+     *        にした {@code SETUP_FIXED} を置く。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : ディレクティブは {@code file-type} だけになる。2 つ目のレコードの名前行は、書かれたディレクティブと
+     *        みなさない。
+     *
+     * <p>
+     * 担保する観点: 書かれたディレクティブを、最初の名前行より前の行からだけ集めること
+     * （本体も、最初の名前行より後の行をディレクティブとして読まない）。
+     * </p>
+     */
+    @Test
+    public void readsDirectiveNamesOnlyBeforeFirstNameRow() {
+        // Given
+        Map<String, Object> previous = DefaultDirectivesFixture.put();
+        try {
+            book().row(text("SETUP_FIXED=f.dat"))
+                    .row(text("header"), text("h1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("1"))
+                    .row(blank(), text("a"))
+                    .row(text("record-separator"), text("d1"))
+                    .row(blank(), text("半角英字"))
+                    .row(blank(), text("1"))
+                    .row(blank(), text("b"))
+                    .writeTo(dir());
+
+            // When
+            FileDataBlock file = onlyBlock(FileDataBlock.class);
+
+            // Then
+            assertThat("2 つ目のレコードも読まれている", file.getRecords().get(1).getRecordType(),
+                    is("record-separator"));
+            assertThat(file.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(file.getDirectives(), 1);
+        } finally {
+            DefaultDirectivesFixture.restore(previous);
+        }
     }
 
     // ------------------------------------------------------------------ データタイプ メッセージ系
@@ -1123,14 +1309,9 @@ public class XlsFormatReaderRealFileTest {
      * ディレクティブの件数を完全一致でアサートする（余計なディレクティブが混入しないことの担保）。
      *
      * <p>
-     * <b>グローバル状態への依存に注意。</b>本体 {@code DataFile} のコンストラクタは
-     * {@code prepareDefaultDirectives} で {@code SystemRepository} から既定ディレクティブを取り込む。
-     * 本リポジトリの {@code src/test/resources/unit-test.xml} には {@code defaultDirectives}
-     * （{@code text-encoding=Windows-31J}）・{@code fixedLengthDirectives}・{@code variableLengthDirectives}
-     * が定義済みであり、将来どれかのテストが {@code SystemRepository} をこの設定で初期化したまま
-     * 本クラスを実行すると、注入されるディレクティブが増えて<b>本クラスの件数アサートが一斉に落ちる</b>。
-     * その場合は本メソッドが原因の入口である（本クラスのバグでも {@link XlsFormatReader} の退行でもない）。
-     * 件数アサート自体は「Excel に書いていないディレクティブが混入しないこと」の担保なので維持する。
+     * 本体 {@code DataFile} は {@code SystemRepository} の既定のディレクティブも取り込むが、
+     * {@link XlsFormatReader} は Excel に書いたものと {@code file-type} だけを出すため、件数は既定のディレクティブの有無によらない
+     * （{@link #readsOnlyWrittenDirectivesEvenWhenRepositoryHasDefaultDirectives}）。
      * </p>
      *
      * @param directives 実際のディレクティブ

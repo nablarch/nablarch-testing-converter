@@ -217,9 +217,10 @@ public class XlsFormatReader implements TestDataFormatReader {
             FileView view = DataFileAccessor.read(file);
             List<List<String>> bodyLines =
                     accessor.readBlockBodyLines(basePath, resourceName, groupId, view.getPath(), type);
+            int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
             result.add(new FileDataBlock(type, groupId, view.getPath(),
-                    toStringDirectives(view.getDirectives()),
-                    toRecordLayouts(view, bodyLines, fixed, view.getDirectives().keySet())));
+                    directivesOf(view, bodyLines, firstNameRow),
+                    toRecordLayouts(view, bodyLines, fixed, firstNameRow)));
         }
         return result;
     }
@@ -247,9 +248,10 @@ public class XlsFormatReader implements TestDataFormatReader {
         // 本体は FW ヘッダ行も設定行として読むため、名前行の候補から除く。
         Set<String> settingRowNames = new HashSet<>(view.getDirectives().keySet());
         settingRowNames.addAll(fwHeaderFields.keySet());
+        int firstNameRow = firstNameRow(view, bodyLines, settingRowNames);
         return new MessageDataBlock(DataType.MESSAGE, header.getGroupId(), header.getIdentifier(),
-                toStringDirectives(view.getDirectives()), fwHeaderFields,
-                toRecordLayouts(view, bodyLines, true, settingRowNames));
+                directivesOf(view, bodyLines, firstNameRow), fwHeaderFields,
+                toRecordLayouts(view, bodyLines, true, firstNameRow));
     }
 
     /**
@@ -270,10 +272,11 @@ public class XlsFormatReader implements TestDataFormatReader {
             FileView view = DataFileAccessor.read(body);
             List<List<String>> bodyLines =
                     accessor.readBlockBodyLines(basePath, resourceName, groupId, identifier, type);
+            int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
             result.add(new MessageDataBlock(type, groupId, identifier,
-                    toStringDirectives(view.getDirectives()),
+                    directivesOf(view, bodyLines, firstNameRow),
                     new LinkedHashMap<>(),
-                    toRecordLayouts(view, bodyLines, true, view.getDirectives().keySet())));
+                    toRecordLayouts(view, bodyLines, true, firstNameRow)));
         }
         return result;
     }
@@ -282,20 +285,17 @@ public class XlsFormatReader implements TestDataFormatReader {
      * 器のビュー（断片構造）と生行から、原文を復元したレコードレイアウト群を組み立てる。
      * 断片数・フィールド名・値行数は器に従い、レコード種別・型記法・長さは生行から取る。
      *
-     * @param view            器のビュー
-     * @param bodyLines       生のボディ行（マーカー行除去済み）
-     * @param fixed           固定長（長さ行を持つ）なら真、可変長なら偽
-     * @param settingRowNames 本体パーサが設定行として読んだ行の先頭セルの集合
+     * @param view         器のビュー
+     * @param bodyLines    生のボディ行（マーカー行除去済み）
+     * @param fixed        固定長（長さ行を持つ）なら真、可変長なら偽
+     * @param firstNameRow 最初の名前行の位置（{@link #firstNameRow}）
      * @return レコードレイアウト群
      */
     private List<RecordLayout> toRecordLayouts(FileView view, List<List<String>> bodyLines, boolean fixed,
-                                               Set<String> settingRowNames) {
+                                               int firstNameRow) {
         List<RecordLayout> records = new ArrayList<>();
         List<FragmentView> fragments = view.getFragments();
-        if (fragments.isEmpty()) {
-            return records;
-        }
-        int idx = skipToFirstNameRow(bodyLines, fragments.get(0).getNames(), settingRowNames);
+        int idx = firstNameRow;
         for (FragmentView fragment : fragments) {
             List<String> names = fragment.getNames();
             idx = verifyNameRow(bodyLines, idx, names);
@@ -318,11 +318,27 @@ public class XlsFormatReader implements TestDataFormatReader {
     }
 
     /**
+     * 最初の名前行の位置を返す。断片が無ければ（名前行が無ければ）生行の数を返す。
+     *
+     * @param view            器のビュー
+     * @param bodyLines       生のボディ行
+     * @param settingRowNames 設定行の名前の集合（本体ディレクティブの名前。既定値で入ったものを含む。
+     *                        {@code MESSAGE} では FW ヘッダの項目名も含む）
+     * @return 最初の名前行の位置
+     */
+    private int firstNameRow(FileView view, List<List<String>> bodyLines, Set<String> settingRowNames) {
+        List<FragmentView> fragments = view.getFragments();
+        return fragments.isEmpty()
+                ? bodyLines.size()
+                : skipToFirstNameRow(bodyLines, fragments.get(0).getNames(), settingRowNames);
+    }
+
+    /**
      * 最初の断片の名前行が現れる位置まで生行を読み飛ばす（ディレクティブ行・FW ヘッダ行を除外）。
      *
      * @param bodyLines 生のボディ行
      * @param firstNames 最初の断片のフィールド名リスト
-     * @param settingRowNames 当該ブロックで設定行として読まれた行の先頭セルの集合
+     * @param settingRowNames 設定行の名前の集合
      * @return 名前行のインデックス（一致する行の位置）
      */
     private int skipToFirstNameRow(List<List<String>> bodyLines, List<String> firstNames, Set<String> settingRowNames) {
@@ -338,15 +354,16 @@ public class XlsFormatReader implements TestDataFormatReader {
      * <p>
      * 単一フィールドの電文ではディレクティブ行（例: {@code [file-type, JSON]}）もフィールド名と一致しうるため、
      * NTF 本体と同じく、先頭セルが設定行の名前である行は名前行とみなさない。
+     * 本体は引用符で囲んだ名前も設定行の名前として読むため、先頭セルは本体と同じく解釈してから比べる。
      * </p>
      *
      * @param line            生行
      * @param names           フィールド名リスト
-     * @param settingRowNames 設定行として読まれた行の先頭セルの集合
+     * @param settingRowNames 設定行の名前の集合
      * @return 名前行なら真
      */
-    private static boolean isNameRow(List<String> line, List<String> names, Set<String> settingRowNames) {
-        if (!line.isEmpty() && settingRowNames.contains(line.get(0))) {
+    private boolean isNameRow(List<String> line, List<String> names, Set<String> settingRowNames) {
+        if (!line.isEmpty() && settingRowNames.contains(accessor.interpretCell(line.get(0)))) {
             return false;
         }
         return tail(line).equals(names);
@@ -445,6 +462,34 @@ public class XlsFormatReader implements TestDataFormatReader {
                     "器の断片構造と生行が不整合です。断片 names=" + names + " の" + rowKind + "が生行に存在しません。");
         }
         return bodyLines.get(idx);
+    }
+
+    /**
+     * ブロックに書かれたディレクティブと {@code file-type} を、文字列ディレクティブとして返す。
+     * <p>
+     * 本体は、最初の名前行より前の設定行のうち、先頭セルがディレクティブ名である行をディレクティブとして読む。
+     * そこで、この範囲で先頭セルが本体ディレクティブの名前と一致する行を、ブロックに書かれたものとみなす。
+     * 本体は引用符で囲んだ名前もディレクティブとして読むため、先頭セルは本体と同じく解釈してから比べる。
+     * FW ヘッダ行は本体ディレクティブに含まれないため除かれる。
+     * </p>
+     *
+     * @param view         器のビュー
+     * @param bodyLines    生のボディ行（マーカー行除去済み）
+     * @param firstNameRow 最初の名前行の位置（{@link #firstNameRow}）
+     * @return 文字列ディレクティブ
+     */
+    private Map<String, String> directivesOf(FileView view, List<List<String>> bodyLines, int firstNameRow) {
+        Set<String> writtenNames = new HashSet<>();
+        for (List<String> line : bodyLines.subList(0, firstNameRow)) {
+            if (line.isEmpty()) {
+                continue;
+            }
+            String name = accessor.interpretCell(line.get(0));
+            if (view.getDirectives().containsKey(name)) {
+                writtenNames.add(name);
+            }
+        }
+        return toStringDirectives(DirectiveUtil.writtenDirectives(view.getDirectives(), writtenNames));
     }
 
     /**

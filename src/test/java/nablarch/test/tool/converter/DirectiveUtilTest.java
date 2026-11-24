@@ -12,7 +12,7 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * {@link DirectiveUtil#toStringDirectives} のテストクラス。
+ * {@link DirectiveUtil#toStringDirectives}・{@link DirectiveUtil#writtenDirectives} のテストクラス。
  * <p>
  * {@link DirectiveUtil#normalizeSeparator} は Excel・YAML の各リーダのテストが実入力で通しているため、
  * ここでは {@code toStringDirectives} の写しかた——キーの順序保持と、{@code null} 値を
@@ -60,5 +60,34 @@ public class DirectiveUtilTest {
         assertThat("キーの順序を保つ", new ArrayList<String>(result.keySet()),
                 is((List<String>) new ArrayList<String>(
                         java.util.Arrays.asList("zzz", "record-separator", "aaa"))));
+    }
+
+    /**
+     * Given: 書いたディレクティブ（{@code text-encoding}・{@code record-separator}）と、書いていない
+     *        ディレクティブ（{@code file-type}・{@code field-separator}・{@code quoting-delimiter}）が混在する Map。
+     * When : writtenDirectives を呼ぶ。
+     * Then : 書いたものと {@code file-type} だけが、元の Map の順で残る。値はそのまま残る。
+     */
+    @Test
+    public void writtenDirectives_keepsWrittenOnesAndFileTypeInOriginalOrder() {
+        // Given
+        Map<String, Object> directives = new LinkedHashMap<String, Object>();
+        directives.put("field-separator", ",");
+        directives.put("text-encoding", "UTF-8");
+        directives.put("file-type", "Variable");
+        directives.put("quoting-delimiter", "\"");
+        directives.put("record-separator", null);
+
+        // When
+        Map<String, Object> result = DirectiveUtil.writtenDirectives(directives,
+                java.util.Arrays.asList("record-separator", "text-encoding"));
+
+        // Then
+        assertThat("キーの順序を保つ", new ArrayList<String>(result.keySet()),
+                is((List<String>) new ArrayList<String>(
+                        java.util.Arrays.asList("text-encoding", "file-type", "record-separator"))));
+        assertThat(result.get("text-encoding"), is((Object) "UTF-8"));
+        assertThat(result.get("file-type"), is((Object) "Variable"));
+        assertThat("値が null でも書いたものは残る", result.containsKey("record-separator"), is(true));
     }
 }

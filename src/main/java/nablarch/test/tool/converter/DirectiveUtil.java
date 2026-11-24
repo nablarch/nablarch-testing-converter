@@ -1,5 +1,6 @@
 package nablarch.test.tool.converter;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -10,8 +11,42 @@ import java.util.Map;
  */
 public final class DirectiveUtil {
 
+    /** 本体がファイルの種類から必ず設定するディレクティブの名前。 */
+    private static final String FILE_TYPE = "file-type";
+
     private DirectiveUtil() {
         // ユーティリティクラスのため、インスタンス化不可
+    }
+
+    /**
+     * 本体ディレクティブのうち、ブロックに書かれたものと {@code file-type} だけを残す。
+     * <p>
+     * 本体は、書かれていないディレクティブにも既定値を入れる。入る既定値は、可変長ファイルの
+     * {@code field-separator}（{@code ,}）と、システムリポジトリにある既定のディレクティブ
+     * （{@code defaultDirectives}・{@code fixedLengthDirectives}・{@code variableLengthDirectives}）である。
+     * これを出力すると、既定値が、変換後のブロックに書かれた値になる。そのため、テストの実行時にプロジェクトの
+     * 既定値に従うはずだったブロックが、変換したときの値で読まれてしまう。
+     * </p>
+     * <p>
+     * {@code file-type} は、本体がファイルの種類（固定長・可変長）から必ず設定する値で、これまでも出力して
+     * きたため、書かれていなくても残す。ただし、{@code fixedLengthDirectives}・{@code variableLengthDirectives}
+     * に {@code file-type} があると、本体はその値で上書きする。この場合は、上書きした値が出力に残る。
+     * </p>
+     *
+     * @param directives   本体ディレクティブ
+     * @param writtenNames ブロックに書かれたディレクティブの名前の集合
+     * @return 残したディレクティブ（{@code directives} の反復順。本体は {@code HashMap} で持つため、
+     *         記述順とは限らない）
+     */
+    public static Map<String, Object> writtenDirectives(Map<String, Object> directives,
+                                                        Collection<String> writtenNames) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> entry : directives.entrySet()) {
+            if (FILE_TYPE.equals(entry.getKey()) || writtenNames.contains(entry.getKey())) {
+                result.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return result;
     }
 
     /**

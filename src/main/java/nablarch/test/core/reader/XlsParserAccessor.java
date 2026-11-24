@@ -14,6 +14,7 @@ import nablarch.test.core.db.TableData;
 import nablarch.test.core.file.DataFile;
 import nablarch.test.core.file.FixedLengthFile;
 import nablarch.test.core.messaging.MessagePool;
+import nablarch.test.core.util.interpreter.InterpretationContext;
 import nablarch.test.core.util.interpreter.LineSeparatorInterpreter;
 import nablarch.test.core.util.interpreter.NullInterpreter;
 import nablarch.test.core.util.interpreter.QuotationTrimmer;
@@ -224,6 +225,23 @@ public class XlsParserAccessor {
                 new BodyLineCollector(reader, EMPTY_INTERPRETERS, type, groupId, identifier, true);
         collector.parse(path, resource, "", false); // 変換器経路: 本体静的キャッシュを汚染しない
         return collector.getResult();
+    }
+
+    /**
+     * セルの値に、本体のパーサと同じインタープリタ列を掛ける。
+     * <p>
+     * 生のボディ行（{@link #readBlockBodyLines}）のセルを、本体が読んだ値と比べるときに使う。
+     * 本体は、引用符で囲んだ値などを解釈してから読むためである。
+     * </p>
+     *
+     * @param value セルの値（{@code null} 可）
+     * @return 本体が読む値（{@code value} が {@code null} なら {@code null}）
+     */
+    public String interpretCell(String value) {
+        if (value == null) {
+            return null;
+        }
+        return new InterpretationContext(value, INTERPRETERS).invokeNext();
     }
 
     /**
