@@ -40,7 +40,7 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
 
 /**
  * NTF 本体（nablarch-testing）のテストデータの Excel を全件 YAML へ変換し、Excel 用のパーサと YAML 用のパーサの
- * 戻り値が同じになることを確かめる。
+ * 戻り値が同じになることを確かめる。期待を登録したブロックを除き、戻り値は例外にならず、空でもないことも求める。
  *
  * <p>
  * 本体のテストデータの写し（{@link NtfTestData}）のブックごとに、1 つのテストを実行する。
@@ -103,7 +103,8 @@ public class NtfTestDataExcelToYamlTest {
     /**
      * Given: 本体のテストデータの写しの 1 ブック。
      * When : YAML へ変換し、変換前の Excel と変換後の YAML を、それぞれのパーサで読む。
-     * Then : シートのすべてのブロックで、パーサの戻り値が同じになる。存在の判定は、期待する値になる。
+     * Then : シートのすべてのブロックで、パーサの戻り値が同じになる（期待を登録したブロックは、期待どおりになる）。
+     *        存在の判定は、期待する値になる。
      *
      * @throws Exception 予期しない例外
      */

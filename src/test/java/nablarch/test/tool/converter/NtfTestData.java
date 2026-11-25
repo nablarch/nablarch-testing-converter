@@ -84,6 +84,12 @@ final class NtfTestData {
      *       このブロックの行を消す。変換ツールで元のブックを読むと登録した例外になることと、Excel 用のパーサでは
      *       登録した例外になり、YAML にはこのブロックが無いことを確かめる。同じシートのほかのブロックは、
      *       ふつうに比べる。</li>
+     *   <li>{@code AbstractHttpRequestTestTemplateTest/testGetEmptyTestCase} の {@code LIST_MAP=testCases}・
+     *       {@code HttpRequestTestSupportTest/testAssertObjectPropertyEquals2} の {@code LIST_MAP=nullValue}:
+     *       両方のパーサの戻り値が空で一致する。どちらも、カラム名の行だけがあり、データの行が 0 件のブロックで、
+     *       YAML では {@code rows: []} になる。1 つ目は、テストケースが 0 件の場合を確かめる本体のテスト
+     *       （{@code AbstractHttpRequestTestTemplateTest#testGetEmptyTestCase}）のテストデータである。
+     *       2 つ目のシートは、今の本体のテストからは参照されていない。</li>
      * </ul>
      */
     private static final Map<String, List<RegisteredBlock>> BLOCKS = new HashMap<>();
@@ -96,6 +102,10 @@ final class NtfTestData {
         }
         removedBeforeConversion("java/nablarch/test/core/messaging/data/RM11AC0297.xls", "RM11AC0297/message",
                 "RESPONSE_BODY_MESSAGES=RM11AC0297", new Failure(UnsupportedCharsetException.class, "hoge"));
+        bothEmpty("java/nablarch/test/core/http/AbstractHttpRequestTestTemplateTest.xls",
+                "AbstractHttpRequestTestTemplateTest/testGetEmptyTestCase", "LIST_MAP=testCases");
+        bothEmpty("java/nablarch/test/core/http/HttpRequestTestSupportTest.xls",
+                "HttpRequestTestSupportTest/testAssertObjectPropertyEquals2", "LIST_MAP=nullValue");
     }
 
     /** インスタンス化させない。 */
@@ -214,6 +224,21 @@ final class NtfTestData {
      */
     private static void bothFail(String book, String resource, String headerCell, Failure failure) {
         register(book, new RegisteredBlock(resource, headerCell, Expectation.bothFail(failure), null));
+    }
+
+    /**
+     * 両方のパーサの戻り値が空（ブロックが無いことを表す戻り値）で一致するブロックを登録する。
+     * 空であることが正しいブロックに使う。
+     *
+     * @param book       ブックの、{@value #DIR} からの相対パス
+     * @param resource   リソース名
+     * @param headerCell 見出しのセル（「データタイプ[グループ ID]=識別子」）
+     * @throws IllegalArgumentException 見出しとして読めない場合、またはリソース名がブックと合わない場合
+     * @throws AssertionError データタイプ名で始まるのに、見出しの形で読めない場合
+     * @throws IllegalStateException 同じブロックを登録済みの場合
+     */
+    private static void bothEmpty(String book, String resource, String headerCell) {
+        register(book, new RegisteredBlock(resource, headerCell, Expectation.BOTH_EMPTY, null));
     }
 
     /**

@@ -86,11 +86,19 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * </p>
  *
  * <p>
- * 両方のパーサが例外になったブロックは、一致とはみなさず、違いとして足す。中身を比べられていないためである。
- * 本体も例外にする異常系のテストデータのブロックだけは、呼ぶ側が期待（{@link Expectation}）を登録して渡し
- * （{@link NtfTestData#ofSheet}）、その期待どおりかを確かめる。期待には、両方の側が同じ型の例外になり、
- * どちらの例外も登録した例外（{@link Failure}）に当たるものと、一方の側だけが、登録した例外に当たる例外になり、
- * もう一方の側にはブロックが無いものがある。
+ * 両方のパーサが例外になったブロックと、両方のパーサの戻り値がどちらも空（ブロックが無いことを表す戻り値）の
+ * ブロックは、結果が同じでも一致とはみなさず、違いとして足す。中身を比べられていないためである。例えば、問い合わせが
+ * ブロックを外すと、両方の戻り値が空になる。
+ * 本体も例外にする異常系のテストデータのブロックと、空であることが正しいブロックだけは、呼ぶ側が期待
+ * （{@link Expectation}）を登録して渡し（{@link NtfTestData#ofSheet}）、その期待どおりかを確かめる。期待は次の
+ * 3 つである。
+ * </p>
+ * <ul>
+ *   <li>両方の側が同じ型の例外になり、どちらの例外も登録した例外（{@link Failure}）に当たる。</li>
+ *   <li>一方の側だけが、登録した例外に当たる例外になり、もう一方の側にはブロックが無い。</li>
+ *   <li>両方の側の戻り値が空で一致する。</li>
+ * </ul>
+ * <p>
  * 比べたブロックを返すので、呼ぶ側は、比べなかったブロックの登録を見つけられる。
  * </p>
  */
@@ -268,16 +276,32 @@ final class ParserComparison {
         private Expectation() {
         }
 
-        /** 両方の側の結果が同じで、例外にならないこと（登録の無いブロックに期待すること）。 */
+        /**
+         * 両方の側の結果が同じで、例外にならず、空（ブロックが無いことを表す戻り値）でもないこと
+         * （登録の無いブロックに期待すること）。
+         */
         private static final Expectation SAME = new Expectation() {
             @Override
             boolean holds(Outcome left, Outcome right) {
-                return left.failure == null && left.text.equals(right.text);
+                return left.failure == null && !left.absent && !right.absent && left.text.equals(right.text);
             }
 
             @Override
             public String toString() {
-                return "両方の側の結果が同じで、例外にならない";
+                return "両方の側の結果が同じで、例外にならず、空でもない";
+            }
+        };
+
+        /** 両方の側の戻り値が空（ブロックが無いことを表す戻り値）で一致すること。 */
+        static final Expectation BOTH_EMPTY = new Expectation() {
+            @Override
+            boolean holds(Outcome left, Outcome right) {
+                return left.absent && right.absent && left.text.equals(right.text);
+            }
+
+            @Override
+            public String toString() {
+                return "両方の側の戻り値が空で一致する";
             }
         };
 
@@ -370,7 +394,7 @@ final class ParserComparison {
      * @param left            比べる側の一方
      * @param right           比べる側のもう一方
      * @param registered      このシートの、ブロックの登録（ブロック → 期待）。登録の無いブロックは、両方の側の結果が
-     *                        同じで、例外にならないことを期待する
+     *                        同じで、例外にならず、空でもないことを期待する
      * @param differences     違いを足す一覧
      * @return 比べたブロック
      * @throws IllegalArgumentException 2 つの側の取得元パスが同じ場合
