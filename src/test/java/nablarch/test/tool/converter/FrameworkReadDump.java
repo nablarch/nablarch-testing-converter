@@ -24,8 +24,19 @@ import nablarch.test.tool.converter.yaml.YamlFrameworkOracle;
  * 写す {@link #fileLayouts(List)} に分けている。変換ツールは値以外を生の行や原文から取り直して書き出すため、
  * 値だけを比べると、書き出しと読み戻しが同じ間違いをしたときに見逃す。値以外も比べたいときは両方を使う。
  * </p>
+ *
+ * <p>
+ * テーブル・ファイル・電文・{@code LIST_MAP} の値と、電文の FW 制御ヘッダの値の {@code null} は、
+ * {@value #NULL_VALUE} と書く（FW 制御ヘッダは、{@code ParserComparison} が {@link #markNulls(Map)} を使って書く）。
+ * {@code List} や {@code Map} の文字列表現に任せると、{@code null} と文字列の {@code "null"} がどちらも
+ * {@code null} になり、区別できないためである。値は引用符で囲まないので、値に {@value #NULL_VALUE} という文字列が
+ * 無いことを前提にする（本体のテストデータの写しには無い）。
+ * </p>
  */
 public final class FrameworkReadDump {
+
+    /** 値の {@code null} を表す表記 */
+    static final String NULL_VALUE = "<null>";
 
     /** ユーティリティクラスのため生成させない */
     private FrameworkReadDump() {
@@ -42,7 +53,7 @@ public final class FrameworkReadDump {
         for (TableData table : tables) {
             sb.append(table.getTableName())
                     .append(' ').append(Arrays.asList(table.getColumnNames()))
-                    .append(' ').append(YamlFrameworkOracle.rowsOf(table)).append('\n');
+                    .append(' ').append(markNulls(YamlFrameworkOracle.rowsOf(table))).append('\n');
         }
         return sb.toString();
     }
@@ -58,7 +69,7 @@ public final class FrameworkReadDump {
         for (DataFile file : files) {
             sb.append(file.getPath())
                     .append(' ').append(DataFileInspector.fieldNames(file))
-                    .append(' ').append(DataFileInspector.values(file)).append('\n');
+                    .append(' ').append(markNulls(DataFileInspector.values(file))).append('\n');
         }
         return sb.toString();
     }
@@ -117,8 +128,41 @@ public final class FrameworkReadDump {
     public static String listMap(List<Map<String, String>> rows) {
         List<String> dump = new ArrayList<>();
         for (Map<String, String> row : rows) {
-            dump.add(new TreeMap<>(row).toString());
+            dump.add(markNulls(row).toString());
         }
         return dump.toString();
+    }
+
+    /**
+     * Map の値の {@code null} を {@value #NULL_VALUE} に置き換え、キーの辞書順に並べる。
+     *
+     * @param map Map
+     * @return 置き換えて並べた Map
+     */
+    public static Map<String, String> markNulls(Map<String, String> map) {
+        Map<String, String> sorted = new TreeMap<>();
+        for (Map.Entry<String, String> entry : map.entrySet()) {
+            sorted.put(entry.getKey(), entry.getValue() == null ? NULL_VALUE : entry.getValue());
+        }
+        return sorted;
+    }
+
+    /**
+     * 行の一覧の値の {@code null} を、{@value #NULL_VALUE} に置き換える。本体が読んだ値以外（変換ツールの中間モデル
+     * など）を、このクラスと同じ形の文字列にするときにも使う。
+     *
+     * @param rows 行の一覧
+     * @return 置き換えた行の一覧
+     */
+    public static List<List<String>> markNulls(List<List<String>> rows) {
+        List<List<String>> marked = new ArrayList<>();
+        for (List<String> row : rows) {
+            List<String> values = new ArrayList<>();
+            for (String value : row) {
+                values.add(value == null ? NULL_VALUE : value);
+            }
+            marked.add(values);
+        }
+        return marked;
     }
 }

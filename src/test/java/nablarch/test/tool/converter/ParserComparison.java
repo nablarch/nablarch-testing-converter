@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -921,7 +920,8 @@ final class ParserComparison {
             if (pool instanceof RequestTestingMessagePool) {
                 sb.append("requestId=").append(((RequestTestingMessagePool) pool).getRequestId()).append('\n');
             }
-            sb.append("fwHeader=").append(new TreeMap<>(MessagePoolInspector.fwHeaderOf(pool))).append('\n');
+            sb.append("fwHeader=").append(FrameworkReadDump.markNulls(MessagePoolInspector.fwHeaderOf(pool)))
+                    .append('\n');
             bodies.add(MessagePoolInspector.sourceOf(pool));
         }
         return sb.append(files(bodies)).toString();

@@ -354,7 +354,8 @@ public class SpecialNotationRoundTripTest {
         }
         if (block instanceof TableDataBlock) {
             TableDataBlock table = (TableDataBlock) block;
-            return table.getIdentifier() + ' ' + table.getColumnNames() + ' ' + table.getRows() + '\n';
+            return table.getIdentifier() + ' ' + table.getColumnNames() + ' '
+                    + FrameworkReadDump.markNulls(table.getRows()) + '\n';
         }
         List<List<String>> fieldNames = new ArrayList<>();
         List<List<String>> values = new ArrayList<>();
@@ -366,7 +367,7 @@ public class SpecialNotationRoundTripTest {
             fieldNames.add(names);
             values.addAll(record.getRows());
         }
-        return block.getIdentifier() + ' ' + fieldNames + ' ' + values + '\n';
+        return block.getIdentifier() + ' ' + fieldNames + ' ' + FrameworkReadDump.markNulls(values) + '\n';
     }
 
     /**
