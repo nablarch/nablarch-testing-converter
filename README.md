@@ -59,7 +59,7 @@ done
 
 - 上の「写し元のコミット」を更新する。
 - `NtfTestDataExcelToYamlTest` が `${binaryFile:...}` の参照先が見つからずに失敗した場合は、参照先のファイルも同じ相対パスで写す。
-- 登録したシートが読めるようになった場合や、登録したブロックが例外にならなくなった（または原因の例外の型が変わった）場合も、`NtfTestDataExcelToYamlTest` は失敗する。その場合は、`UNCONVERTIBLE_SHEETS`（変換ツールが読めないシート）と `EXCEPTION_BLOCKS`（両方のパーサが例外になるブロック）の登録を見直す。
+- 登録したシートが読めるようになった場合や、登録したブロックが例外にならなくなった（または原因の例外の型が変わった）場合も、`NtfTestDataExcelToYamlTest` は失敗する。その場合は、`NtfTestData` の `UNCONVERTIBLE_SHEETS`（変換ツールが読めないシート）と `EXCEPTION_BLOCKS`（両方のパーサが例外になるブロック）の登録を見直す。
 
 ## 依存関係
 
