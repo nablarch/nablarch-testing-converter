@@ -33,6 +33,8 @@ import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.FrameworkOracle;
 import nablarch.test.core.reader.PoiXlsReader;
 import nablarch.test.core.reader.YamlTestDataParser;
+import nablarch.test.core.reader.yaml.YamlLoader;
+import nablarch.test.core.reader.yaml.YamlSection;
 import nablarch.test.core.util.interpreter.DateTimeInterpreter;
 import nablarch.test.core.util.interpreter.LineSeparatorInterpreter;
 import nablarch.test.core.util.interpreter.NullInterpreter;
@@ -59,10 +61,17 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * </p>
  *
  * <p>
- * 比べるブロックの一覧は、変換ツールを通さずに、元の Excel から作る。元の Excel から作るので、元の Excel が無いデータ
- * （YAML から始める変換）には、そのままでは使えない。シートの各行の先頭のセルを、本体と同じく
+ * 1 シートの戻り値を比べるとき（{@link #compareSheet}）、比べるブロックの一覧は、変換ツールを通さずに、元の Excel
+ * から作る。元の Excel から作るので、元の Excel が無いデータ（YAML から始める変換）には、そのままでは使えない。
+ * シートの各行の先頭のセルを、本体と同じく
  * 「データタイプ[グループ ID]=識別子」の形で読む（{@link Header}）。変換ツールがブロックを読み落としても、
  * 比べるブロックからは落ちないようにするためである。
+ * </p>
+ *
+ * <p>
+ * あわせて、変換する前と変換した結果のブロックの一覧を、どちらも変換ツールを通さずに作って比べる処理を持つ
+ * （{@link #excelBlocks}・{@link #yamlBlocks}・{@link #compareBlockLists}）。変換ツールが落としたブロックと足した
+ * ブロックを見つけるためで、YAML から Excel へ戻す変換の比較でも使う。
  * </p>
  *
  * <p>
@@ -106,6 +115,29 @@ final class ParserComparison {
 
     /** 存在の判定を比べるときに使う、ブックに無いシート名。 */
     static final String MISSING_SHEET = "存在しないシート";
+
+    /**
+     * YAML のセクションのキー → そのセクションの項目を Excel の見出しで書いたときのデータタイプ、の対応表。
+     * ファイルの項目は、固定長と可変長のどちらで書いても、{@link Query} で固定長のデータタイプのブロックになるので、
+     * 固定長で表す。
+     */
+    private static final Map<String, DataType> SECTIONS;
+
+    static {
+        Map<String, DataType> sections = new HashMap<>();
+        sections.put(YamlSection.KEY_SETUP_TABLES, DataType.SETUP_TABLE_DATA);
+        sections.put(YamlSection.KEY_EXPECTED_TABLES, DataType.EXPECTED_TABLE_DATA);
+        sections.put(YamlSection.KEY_EXPECTED_COMPLETE_TABLES, DataType.EXPECTED_COMPLETED);
+        sections.put(YamlSection.KEY_LIST_MAPS, DataType.LIST_MAP);
+        sections.put(YamlSection.KEY_SETUP_FILES, DataType.SETUP_FIXED);
+        sections.put(YamlSection.KEY_EXPECTED_FILES, DataType.EXPECTED_FIXED);
+        sections.put(YamlSection.KEY_MESSAGES, DataType.MESSAGE);
+        sections.put(YamlSection.KEY_EXPECTED_REQUEST_HEADER_MESSAGES, DataType.EXPECTED_REQUEST_HEADER_MESSAGES);
+        sections.put(YamlSection.KEY_EXPECTED_REQUEST_BODY_MESSAGES, DataType.EXPECTED_REQUEST_BODY_MESSAGES);
+        sections.put(YamlSection.KEY_RESPONSE_HEADER_MESSAGES, DataType.RESPONSE_HEADER_MESSAGES);
+        sections.put(YamlSection.KEY_RESPONSE_BODY_MESSAGES, DataType.RESPONSE_BODY_MESSAGES);
+        SECTIONS = Collections.unmodifiableMap(sections);
+    }
 
     /** インスタンス化させない。 */
     private ParserComparison() {
@@ -423,6 +455,87 @@ final class ParserComparison {
             }
         }
         return blocks;
+    }
+
+    /**
+     * Excel のブックの 1 シートを、変換ツールを通さずに読み、書かれているブロックの一覧を返す。
+     * 見出しを本体と同じ規則で読み（{@link Header}）、{@link Query} でブロックにする。
+     *
+     * @param excelDir ブックのディレクトリ
+     * @param resource リソース名
+     * @return ブロックの一覧（書かれた順）
+     * @throws IllegalArgumentException シートが無い場合（本体の {@code PoiXlsReader}）
+     * @throws AssertionError データタイプ名で始まるのに、見出しの形で読めないセルがある場合
+     */
+    static Set<Block> excelBlocks(String excelDir, String resource) {
+        Set<Block> blocks = new LinkedHashSet<>();
+        for (Header header : Header.scan(excelDir, resource)) {
+            blocks.add(new Query(header).block);
+        }
+        return blocks;
+    }
+
+    /**
+     * 変換する前のブロックの一覧と、変換した結果のブロックの一覧を比べる。変換ツールが落としたブロックか足した
+     * ブロックがあれば、両方をまとめて 1 件の違いとして足す。
+     * ブロックは {@link Query} の単位で比べる（テーブルとファイルは、データタイプとグループ ID ごとに 1 つに
+     * まとまる）。
+     * そのため、同じグループの複数のテーブルのうち 1 つを落とした場合などは、ここではなく、戻り値の比較で見つかる。
+     *
+     * @param resource    リソース名
+     * @param expected    変換する前のブロックの一覧
+     * @param actual      変換した結果のブロックの一覧
+     * @param differences 違いを足す一覧
+     */
+    static void compareBlockLists(String resource, Set<Block> expected, Set<Block> actual, List<String> differences) {
+        Set<Block> dropped = new LinkedHashSet<>(expected);
+        dropped.removeAll(actual);
+        Set<Block> added = new LinkedHashSet<>(actual);
+        added.removeAll(expected);
+        if (!dropped.isEmpty() || !added.isEmpty()) {
+            differences.add(resource + " ブロックの一覧\n  変換ツールが落としたブロック: " + dropped
+                    + "\n  変換ツールが足したブロック: " + added);
+        }
+    }
+
+    /**
+     * YAML のファイルを、変換ツールを通さずに読み、書かれているブロックの一覧を返す。
+     * 項目の {@code group_id} と {@code id} を、Excel の見出しからブロックを作るときと同じ規則（{@link Query}）で
+     * ブロックにする。
+     *
+     * @param yamlDir  YAML のあるディレクトリ
+     * @param resource リソース名
+     * @return ブロックの一覧（書かれた順）
+     * @throws IllegalStateException ファイルを読めない場合、YAML として解析できない場合、ルートがマッピングでない場合、
+     *                               または {@link #SECTIONS} に無いセクションがある場合
+     * @throws RuntimeException      YAML のスキーマに違反する場合（{@code YamlSchemaValidationException}）
+     */
+    static Set<Block> yamlBlocks(String yamlDir, String resource) {
+        Set<Block> blocks = new LinkedHashSet<>();
+        for (Map.Entry<String, Object> section : YamlLoader.loadWithoutCache(yamlDir, resource).entrySet()) {
+            DataType type = SECTIONS.get(section.getKey());
+            if (type == null) {
+                // スキーマは知らないキーを許さない。ここに来るのは、スキーマにセクションが増えたのに、
+                // 対応表に足していない場合である。
+                throw new IllegalStateException("知らないセクション: " + resource + " " + section.getKey());
+            }
+            for (Object item : (List<?>) section.getValue()) {
+                Map<?, ?> entry = (Map<?, ?>) item;
+                blocks.add(new Query(new Header(type, text(entry.get(YamlSection.FIELD_GROUP_ID)),
+                        text(entry.get(YamlSection.FIELD_ID)))).block);
+            }
+        }
+        return blocks;
+    }
+
+    /**
+     * YAML の値を文字列にする（無い場合は空文字）。
+     *
+     * @param value YAML の値
+     * @return 文字列
+     */
+    private static String text(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     /**

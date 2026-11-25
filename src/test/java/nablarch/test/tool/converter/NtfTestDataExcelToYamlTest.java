@@ -49,6 +49,13 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  * </p>
  *
  * <p>
+ * あわせて、シートごとに、変換に渡したブックの写しと変換した YAML を変換ツールを通さずに読み、それぞれのブロックの
+ * 一覧（{@link ParserComparison#excelBlocks}・{@link ParserComparison#yamlBlocks}）を比べて、変換ツールが落とした
+ * ブロックと足したブロックを見つける。YAML 用のパーサは、{@code LIST_MAP} のブロックが無くても空のリストを返す
+ * ため、空であることが正しいとして登録したブロックを変換ツールが落としても、戻り値を比べるだけでは気付けない。
+ * </p>
+ *
+ * <p>
  * パーサで読むときは、本体のテストと同じ既定のディレクティブをシステムリポジトリに置く。変換は、Maven プラグインと
  * 同じく、システムリポジトリに何も置かずに行う。
  * </p>
@@ -85,6 +92,7 @@ public class NtfTestDataExcelToYamlTest {
     /** ブックの、{@value NtfTestData#DIR} からの相対パス */
     private final String bookPath;
 
+
     /**
      * コンストラクタ。
      *
@@ -104,7 +112,8 @@ public class NtfTestDataExcelToYamlTest {
      * Given: 本体のテストデータの写しの 1 ブック。
      * When : YAML へ変換し、変換前の Excel と変換後の YAML を、それぞれのパーサで読む。
      * Then : シートのすべてのブロックで、パーサの戻り値が同じになる（期待を登録したブロックは、期待どおりになる）。
-     *        存在の判定は、期待する値になる。
+     *        存在の判定は、期待する値になる。変換に渡したブックの写しと変換後の YAML のブロックの一覧が同じになる
+     *        （変換する前に行を消すものとして登録したブロックは、写しにも YAML にも無い）。
      *
      * @throws Exception 予期しない例外
      */
@@ -119,7 +128,8 @@ public class NtfTestDataExcelToYamlTest {
             unconvertible.put(sheet.sheet, sheet);
         }
         List<RegisteredBlock> blocks = NtfTestData.blocks(bookPath);
-        Path yamlDir = convert(book, unconvertible.keySet(), blocks);
+        Path copyDir = folder.newFolder("in").toPath().toAbsolutePath();
+        Path yamlDir = convert(book, copyDir, unconvertible.keySet(), blocks);
 
         // When / Then
         ParserComparison.loadDefaultDirectives();
@@ -147,6 +157,7 @@ public class NtfTestDataExcelToYamlTest {
             }
             comparedBlocks.put(resource, ParserComparison.compareSheet(excelDir, resource, excel, yaml,
                     NtfTestData.ofSheet(blocks, resource), differences));
+            compareBlockLists(resource, copyDir, yamlDir, differences);
         }
         if (converted) {
             ParserComparison.compareMissingSheet(bookName, excelDir, excel, yaml, differences);
@@ -156,9 +167,33 @@ public class NtfTestDataExcelToYamlTest {
                 differences.add("期待を登録したが、比べなかったブロック: " + block);
             }
         }
-        assertThat("パーサの戻り値が期待と違うブロック、存在の判定が期待と違うシート、"
-                        + "比べなかったブロックの登録:\n" + String.join("\n", differences),
+        assertThat("パーサの戻り値が期待と違うブロック、存在の判定が期待と違うシート、比べなかったブロックの登録、"
+                        + "ブロックの一覧の違い:\n" + String.join("\n", differences),
                 differences.size(), is(0));
+    }
+
+    /**
+     * 変換に渡したブックの写し（行を消すものとして登録したブロックの行は、消してある）のブロックの一覧と、変換した
+     * YAML のブロックの一覧を比べ、違いがあれば足す（{@link ParserComparison#compareBlockLists}）。
+     * YAML からブロックの一覧を作れない場合（対応表に無いセクションがある場合を含む）は、そのことを違いとして足して
+     * 戻る。呼ぶ側は、ほかのシートを比べ続ける。
+     *
+     * @param resource    リソース名
+     * @param copyDir     変換に渡したブックの写しのディレクトリ
+     * @param yamlDir     変換した YAML のディレクトリ
+     * @param differences 違いを足す一覧
+     */
+    private static void compareBlockLists(String resource, Path copyDir, Path yamlDir, List<String> differences) {
+        Set<Block> yamlBlocks;
+        try {
+            yamlBlocks = ParserComparison.yamlBlocks(yamlDir.toString(), resource);
+        } catch (RuntimeException e) {
+            differences.add(resource + " YAML からブロックの一覧を作れない: " + e
+                    + "（根本の原因: " + ParserComparison.rootCause(e) + "）");
+            return;
+        }
+        ParserComparison.compareBlockLists(resource,
+                ParserComparison.excelBlocks(copyDir.toString(), resource), yamlBlocks, differences);
     }
 
     /**
@@ -184,13 +219,14 @@ public class NtfTestDataExcelToYamlTest {
      * </p>
      *
      * @param book          ブック
+     * @param in            変換に渡すブックの写しを置くディレクトリ
      * @param unconvertible 変換ツールが読めないシート
      * @param blocks        期待を登録したブロック（変換する前に行を消すものは、ブックの写しから消す）
      * @return 変換先のディレクトリ（YAML 用のパーサの取得元パス）
      * @throws Exception 予期しない例外
      */
-    private Path convert(Path book, Set<String> unconvertible, List<RegisteredBlock> blocks) throws Exception {
-        Path in = folder.newFolder("in").toPath();
+    private Path convert(Path book, Path in, Set<String> unconvertible, List<RegisteredBlock> blocks)
+            throws Exception {
         Path out = folder.newFolder("out").toPath();
         Path copy = in.resolve(book.getFileName());
         Files.copy(book, copy);
