@@ -431,6 +431,51 @@ final class NtfTestData {
     }
 
     /**
+     * ブックのあるディレクトリの直下のファイル（{@code ${binaryFile:相対パス}} の参照先を含む）を、別のディレクトリに
+     * 写す。
+     *
+     * <p>
+     * 参照先には、Excel のブックもある（例: {@code ${binaryFile:BasicTestDataParserTest.xls}}）ので、ファイルの種類で
+     * 絞らずに写す。サブディレクトリのファイルは写さない（本体のテストデータの写しには、サブディレクトリの
+     * ファイルを参照するデータが無い）。
+     * </p>
+     *
+     * @param book     ブック
+     * @param to       写す先のディレクトリ
+     * @param withBook ブック自身も写すなら真。偽なら、ブック自身は写さない（写す先に、別に用意したブックを置く場合）
+     * @throws IOException 入出力エラー
+     * @throws IllegalStateException ブック自身を写さないのに、拡張子だけが違う同じ名前のブックがある場合（本体は
+     *                               {@code .xls} を {@code .xlsx} より先に読むので、写す先に別に用意したブックの
+     *                               代わりに、そのブックを読んでしまう）
+     */
+    static void copyBookDirectory(Path book, Path to, boolean withBook) throws IOException {
+        String bookName = baseName(book);
+        try (Stream<Path> siblings = Files.list(book.getParent())) {
+            for (Path sibling : siblings.filter(Files::isRegularFile).collect(Collectors.toList())) {
+                if (!withBook && !sibling.getFileName().equals(book.getFileName()) && isBook(sibling)
+                        && baseName(sibling).equals(bookName)) {
+                    throw new IllegalStateException("拡張子だけが違う同じ名前のブックがある: " + sibling);
+                }
+                if (withBook || !sibling.getFileName().equals(book.getFileName())) {
+                    Files.copy(sibling, to.resolve(sibling.getFileName()));
+                }
+            }
+        }
+    }
+
+    /**
+     * ファイル名から拡張子を除いた名前を返す。
+     *
+     * @param path パス
+     * @return 拡張子を除いた名前
+     */
+    private static String baseName(Path path) {
+        String name = path.getFileName().toString();
+        int dot = name.lastIndexOf('.');
+        return dot < 0 ? name : name.substring(0, dot);
+    }
+
+    /**
      * Excel のブックか（拡張子が {@code .xls}・{@code .xlsx}）を判定する。
      *
      * @param path パス

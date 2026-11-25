@@ -112,13 +112,14 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * 両方のパーサが例外になったブロックと、両方のパーサの戻り値がどちらも空（ブロックが無いことを表す戻り値）の
  * ブロックは、結果が同じでも一致とはみなさず、違いとして足す。中身を比べられていないためである。例えば、問い合わせが
  * ブロックを外すと、両方の戻り値が空になる。
- * 本体も例外にする異常系のテストデータのブロックと、空であることが正しいブロックだけは、呼ぶ側が期待
- * （{@link Expectation}）を登録して渡し（{@link NtfTestData#ofSheet}）、その期待どおりかを確かめる。期待は次の
- * 3 つである。
+ * 本体も例外にする異常系のテストデータのブロック、空であることが正しいブロック、比べる環境の都合で一方の側だけが
+ * 例外になるブロックだけは、呼ぶ側が期待（{@link Expectation}）を登録して渡し（{@link NtfTestData#ofSheet} など）、
+ * その期待どおりかを確かめる。期待は次の 4 つである。
  * </p>
  * <ul>
  *   <li>両方の側が同じ型の例外になり、どちらの例外も登録した例外（{@link Failure}）に当たる。</li>
  *   <li>一方の側だけが、登録した例外に当たる例外になり、もう一方の側にはブロックが無い。</li>
+ *   <li>一方の側は例外にならず、空でもなく、もう一方の側だけが、登録した例外に当たる例外になる。</li>
  *   <li>両方の側の戻り値が空で一致する。</li>
  * </ul>
  * <p>
@@ -397,7 +398,29 @@ final class ParserComparison {
                 @Override
                 public String toString() {
                     return "一方の側（1 つ目の側）だけが、登録した例外（" + failure + "）に当たる例外になり、"
-                            + "もう一方の側にはブロックが無い";
+                            + "もう一方の側（2 つ目の側）にはブロックが無い";
+                }
+            };
+        }
+
+        /**
+         * 一方の側（left。1 つ目の側）は、例外にならず、空でもなく、もう一方の側（right。2 つ目の側）だけが、
+         * {@code failure} に当たる例外になること。
+         *
+         * @param failure もう一方の側に期待する例外
+         * @return 期待
+         */
+        static Expectation onlyRightFails(Failure failure) {
+            return new Expectation() {
+                @Override
+                boolean holds(Outcome left, Outcome right) {
+                    return left.failure == null && !left.absent && failure.matches(right.failure);
+                }
+
+                @Override
+                public String toString() {
+                    return "一方の側（1 つ目の側）は例外にならず、空でもなく、もう一方の側（2 つ目の側）だけが、"
+                            + "登録した例外（" + failure + "）に当たる例外になる";
                 }
             };
         }

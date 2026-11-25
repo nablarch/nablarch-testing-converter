@@ -196,6 +196,28 @@ public class ParserComparisonTest {
     }
 
     /**
+     * Given: 1 つ目の側（left）は例外にならず、2 つ目の側だけが例外になる期待（onlyRightFails）。
+     * When : 2 つの側の結果で、期待が成り立つかを判定する（{@code holds}）。
+     * Then : 1 つ目の側が例外にならず空でもなく、2 つ目の側の例外が期待する例外に当たるときだけ成り立つ。
+     */
+    @Test
+    public void onlyRightFailsHoldsOnlyWhenLeftHasValueAndRightFails() {
+        // Given
+        Expectation onlyRightFails = Expectation.onlyRightFails(FAILURE);
+        Outcome expected = failed(RuntimeException.class, EXPECTED_CAUSE);
+
+        // When / Then
+        assertThat("1 つ目の側に値があり、2 つ目の側が期待する例外",
+                onlyRightFails.holds(value("a"), expected), is(true));
+        assertThat("1 つ目の側が空", onlyRightFails.holds(empty("null"), expected), is(false));
+        assertThat("1 つ目の側も例外", onlyRightFails.holds(expected, expected), is(false));
+        assertThat("2 つ目の側の例外が当たらない",
+                onlyRightFails.holds(value("a"), failed(RuntimeException.class, new IllegalArgumentException("other"))),
+                is(false));
+        assertThat("2 つ目の側が例外にならない", onlyRightFails.holds(value("a"), value("a")), is(false));
+    }
+
+    /**
      * Given: 取得元パスが同じ 2 つの側（書き方だけが違う）。
      * When : ブックに無いシートで存在の判定を比べる（{@code compareMissingSheet}）。
      * Then : 同じファイルを読んで必ず一致してしまうので、例外になる。

@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -142,7 +141,7 @@ public class NtfTestDataExcelToYamlTest {
         // 本体の Excel 用のパーサは、取得元パスとリソース名をキーに読み込み結果を溜めるので、解釈しない組の
         // Excel の側は、別のディレクトリに写したブックから読む（同じパスから読むと、解釈する組の結果が返る）。
         Path excelKeepingNotationDir = folder.newFolder("excel-keeping-notation").toPath().toAbsolutePath();
-        copyBookDirectory(book, excelKeepingNotationDir);
+        NtfTestData.copyBookDirectory(book, excelKeepingNotationDir, true);
         Side excelKeepingNotation = new Side("Excel（文字列を作る記法を解釈しない）",
                 ParserComparison::excelParserKeepingCharacterNotation, excelKeepingNotationDir.toString());
         Side yamlKeepingNotation = new Side("YAML（文字列を作る記法を解釈しない）",
@@ -225,28 +224,6 @@ public class NtfTestDataExcelToYamlTest {
     }
 
     /**
-     * ブックのあるディレクトリの直下のファイル（ブックと、{@code ${binaryFile:相対パス}} の参照先を含む）を、
-     * すべて別のディレクトリに写す。
-     *
-     * <p>
-     * 参照先には、Excel のブックもある（例: {@code ${binaryFile:BasicTestDataParserTest.xls}}）ので、ファイルの種類で
-     * 絞らずに、すべて写す。サブディレクトリのファイルは写さない（本体のテストデータの写しには、サブディレクトリの
-     * ファイルを参照するデータが無い）。
-     * </p>
-     *
-     * @param book ブック
-     * @param to   写す先のディレクトリ
-     * @throws IOException 入出力エラー
-     */
-    private static void copyBookDirectory(Path book, Path to) throws IOException {
-        try (Stream<Path> siblings = Files.list(book.getParent())) {
-            for (Path sibling : siblings.filter(Files::isRegularFile).collect(Collectors.toList())) {
-                Files.copy(sibling, to.resolve(sibling.getFileName()));
-            }
-        }
-    }
-
-    /**
      * ブックを YAML へ変換する。変換は、Maven プラグインと同じく、システムリポジトリに何も置かずに行う。
      *
      * <p>
@@ -274,7 +251,7 @@ public class NtfTestDataExcelToYamlTest {
                 .inputPath(in).outputPath(out)
                 .excludeSheets(new ArrayList<>(unconvertible))
                 .build());
-        copyBookDirectory(book, out);
+        NtfTestData.copyBookDirectory(book, out, true);
         return out.toAbsolutePath();
     }
 
