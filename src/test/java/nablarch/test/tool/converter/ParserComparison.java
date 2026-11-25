@@ -46,7 +46,7 @@ import nablarch.test.core.util.interpreter.TestDataInterpreter;
 import nablarch.test.tool.converter.reader.GroupIdNotation;
 
 /**
- * NTF 本体（nablarch-testing）のテストデータの 1 シートを 2 つのパーサで読み、ブロックごとに公開 API の戻り値を比べる。
+ * テストデータの 1 シートを 2 つのパーサで読み、ブロックごとに公開 API の戻り値を比べる。
  *
  * <p>
  * 比べるのは、シートのすべてのブロックである。
@@ -58,14 +58,17 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  *
  * <p>
  * あわせて、存在の判定（{@code isResourceExisting}・{@code isDataSectionExisting}）を、両方のパーサで確かめる。
- * 2 つのパーサを互いに比べるのではなく、それぞれを期待する値と比べる。比べるシート（元の Excel のブックにあるシート）
- * では、2 つの判定がどちらも {@code true} になることを確かめる。ブックに無いシート名（{@value #MISSING_SHEET}）では、
- * {@code isDataSectionExisting} だけが {@code false} になることを確かめる。
+ * 2 つのパーサを互いに比べるのではなく、それぞれを期待する値と比べる。比べるシート（後で述べる「見出しを読む
+ * Excel」のブックにあるシート）では、2 つの判定がどちらも {@code true} になることを確かめる。ブックに無いシート名
+ * （{@value #MISSING_SHEET}）では、{@code isDataSectionExisting} だけが {@code false} になることを確かめる。
  * </p>
  *
  * <p>
- * 1 シートの戻り値を比べるとき（{@link #compareSheet}）、比べるブロックの一覧は、変換ツールを通さずに、元の Excel
- * から作る。元の Excel から作るので、元の Excel が無いデータ（YAML から始める変換）には、そのままでは使えない。
+ * 1 シートの戻り値を比べるとき（{@link #compareSheet}）、比べるブロックの一覧は、変換ツールを通さずに、Excel の
+ * 見出しから作る。この Excel を、以下「見出しを読む Excel」と呼ぶ。Excel から始める変換では元の Excel、YAML から
+ * 始める変換では、YAML→Excel の変換で作った途中の Excel である。途中の Excel から作る場合は、変換ツールが Excel に
+ * 書き落としたブロックが一覧から落ちるので、呼ぶ側が、元の YAML のブロックの一覧と途中の Excel のブロックの一覧を
+ * 比べる（{@link #compareBlockLists}）。
  * シートの各行の先頭のセルを、本体と同じく
  * 「データタイプ[グループ ID]=識別子」の形で読む（{@link Header}）。変換ツールがブロックを読み落としても、
  * 比べるブロックからは落ちないようにするためである。
@@ -74,7 +77,7 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * <p>
  * あわせて、変換する前と変換した結果のブロックの一覧を、どちらも変換ツールを通さずに作って比べる処理を持つ
  * （{@link #excelBlocks}・{@link #yamlBlocks}・{@link #compareBlockLists}）。変換ツールが落としたブロックと足した
- * ブロックを見つけるためで、YAML から Excel へ戻す変換の比較でも使う。
+ * ブロックを見つけるためで、YAML から Excel へ戻す変換や、YAML から始める変換の比較でも使う。
  * </p>
  *
  * <p>
@@ -463,10 +466,11 @@ final class ParserComparison {
     }
 
     /**
-     * 元の Excel のブックにある 1 シートを 2 つのパーサで読み、ブロックごとの戻り値と存在の判定を比べる。
+     * 見出しを読む Excel のブックにある 1 シートを 2 つのパーサで読み、ブロックごとの戻り値と存在の判定を比べる。
      * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
      *
-     * @param excelDir        元の Excel のブックのディレクトリ（比べるブロックの一覧と {@link DbInfo} を作るのに使う）
+     * @param excelDir        見出しを読む Excel のブックのディレクトリ（比べるブロックの一覧と {@link DbInfo} を
+     *                        作るのに使う）
      * @param resource        リソース名
      * @param left            比べる側の一方
      * @param right           比べる側のもう一方
@@ -615,7 +619,7 @@ final class ParserComparison {
      * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
      *
      * @param bookName    ブック名（拡張子なし）
-     * @param excelDir    元の Excel のブックのディレクトリ
+     * @param excelDir    見出しを読む Excel のブックのディレクトリ
      * @param left        比べる側の一方
      * @param right       比べる側のもう一方
      * @param differences 違いを足す一覧
@@ -685,7 +689,7 @@ final class ParserComparison {
      * @param rightParser もう一方の側のパーサ
      * @param right       比べる側のもう一方
      * @param resource    リソース名
-     * @param sheetExists シートが元の Excel のブックにあるか
+     * @param sheetExists シートが見出しを読む Excel のブックにあるか
      * @param differences 違いを足す一覧
      */
     private static void compareExistence(BasicTestDataParser leftParser, Side left,

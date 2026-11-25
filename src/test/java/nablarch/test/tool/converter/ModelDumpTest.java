@@ -100,6 +100,96 @@ public class ModelDumpTest {
     }
 
     /**
+     * Given: 次の順に並んだ YAML のファイル（[ ] の中はグループ ID、（ ）の中は識別子。[ ] の無いものはグループ ID
+     *        が空）。SETUP_TABLE_DATA[A]（T1）・SETUP_FIXED（f.dat）・SETUP_TABLE_DATA[B]（T2）・
+     *        SETUP_TABLE_DATA[A]（T3）・SETUP_VARIABLE（v.csv）・SETUP_FIXED（g.dat）。
+     * When : YAML 形式と Excel 形式の書き方の違いをそろえる（{@link ModelDump#yamlSectionAcrossExcel}）。
+     * Then : セクションの中で、データタイプ・グループ ID の組ごとにまとめ直され（組は最初に出てきた順、組の中は元の
+     *        順）、セクションごとに並ぶ（T1・T3・T2・f.dat・g.dat・v.csv。組ごとにまとめる規則は、変換ツールが Excel に
+     *        書くときと同じ。Excel に書くときは、セクションごとにはまとめない）。
+     */
+    @Test
+    public void groupsYamlBlocksByDataTypeAndGroupIdInSection() {
+        // Given
+        TestDataSection section = new TestDataSection("s", Arrays.asList(
+                table(DataType.SETUP_TABLE_DATA, "A", "T1", "C"),
+                file(DataType.SETUP_FIXED, "f.dat"),
+                table(DataType.SETUP_TABLE_DATA, "B", "T2", "C"),
+                table(DataType.SETUP_TABLE_DATA, "A", "T3", "C"),
+                file(DataType.SETUP_VARIABLE, "v.csv"),
+                file(DataType.SETUP_FIXED, "g.dat")));
+
+        // When
+        String dump = ModelDump.yamlSectionAcrossExcel(section);
+
+        // Then
+        assertThat(headers(dump), is(Arrays.asList(
+                "SETUP_TABLE_DATA groupId=\"A\" id=\"T1\"",
+                "SETUP_TABLE_DATA groupId=\"A\" id=\"T3\"",
+                "SETUP_TABLE_DATA groupId=\"B\" id=\"T2\"",
+                "SETUP_FIXED groupId=\"\" id=\"f.dat\"",
+                "SETUP_FIXED groupId=\"\" id=\"g.dat\"",
+                "SETUP_VARIABLE groupId=\"\" id=\"v.csv\"")));
+    }
+
+    /**
+     * Given: 次の順に並んだ YAML のファイル（[ ] の中はグループ ID、（ ）の中は識別子。[ ] の無いものはグループ ID
+     *        が空）。LIST_MAP（l1）・MESSAGE（m1）・LIST_MAP（l2）・MESSAGE（m2）・
+     *        EXPECTED_REQUEST_BODY_MESSAGES[A]（r1）・EXPECTED_REQUEST_BODY_MESSAGES[A]（r2）。
+     * When : YAML 形式と Excel 形式の書き方の違いをそろえる（{@link ModelDump#yamlSectionAcrossExcel}）。
+     * Then : セクションごとにまとめ直されるが、同じセクションの中の並びは変わらない（l1・l2・m1・m2・r1・r2）。
+     */
+    @Test
+    public void keepsOrderOfListMapsAndMessagesInSection() {
+        // Given
+        TestDataSection section = new TestDataSection("s", Arrays.asList(
+                listMap("l1"),
+                message(DataType.MESSAGE, "", "m1"),
+                listMap("l2"),
+                message(DataType.MESSAGE, "", "m2"),
+                message(DataType.EXPECTED_REQUEST_BODY_MESSAGES, "A", "r1"),
+                message(DataType.EXPECTED_REQUEST_BODY_MESSAGES, "A", "r2")));
+
+        // When
+        String dump = ModelDump.yamlSectionAcrossExcel(section);
+
+        // Then
+        assertThat(headers(dump), is(Arrays.asList(
+                "LIST_MAP groupId=\"\" id=\"l1\"",
+                "LIST_MAP groupId=\"\" id=\"l2\"",
+                "MESSAGE groupId=\"\" id=\"m1\"",
+                "MESSAGE groupId=\"\" id=\"m2\"",
+                "EXPECTED_REQUEST_BODY_MESSAGES groupId=\"A\" id=\"r1\"",
+                "EXPECTED_REQUEST_BODY_MESSAGES groupId=\"A\" id=\"r2\"")));
+    }
+
+    /**
+     * 1 カラム・1 行の {@code LIST_MAP} を作る。
+     *
+     * @param id 識別子
+     * @return {@code LIST_MAP} のブロック
+     */
+    private static ListMapBlock listMap(String id) {
+        return new ListMapBlock("", id, Collections.singletonList("c"),
+                Collections.singletonList(Collections.singletonList("1")));
+    }
+
+    /**
+     * 1 フィールド・1 行の電文を作る。
+     *
+     * @param type    データタイプ（電文）
+     * @param groupId グループ ID
+     * @param id      識別子
+     * @return 電文のブロック
+     */
+    private static MessageDataBlock message(DataType type, String groupId, String id) {
+        RecordLayout record = new RecordLayout("data", Collections.singletonList(new FieldDef("f", "半角", "1")),
+                Collections.singletonList(Collections.singletonList("x")));
+        return new MessageDataBlock(type, groupId, id, new LinkedHashMap<String, String>(),
+                Collections.<String, String>emptyMap(), Collections.singletonList(record));
+    }
+
+    /**
      * Given: 行が 0 件のテーブル、行が 1 件のテーブル、行が 0 件の LIST_MAP。
      * When : 行が 0 件のカラム名を置き換える場合と、置き換えない場合で、書き方の違いをそろえる。
      * Then : 置き換える場合は、行が 0 件のブロックのカラム名だけが [EMPTY] になる。置き換えない場合は、
@@ -150,6 +240,20 @@ public class ModelDumpTest {
         // Then
         assertThat(marked, is(asIs));
         assertThat("フィールドを書いた行の数", marked.split("    field=\"f\"", -1).length - 1, is(2));
+    }
+
+    /**
+     * グループ ID を持つ、1 カラム・1 行のテーブルを作る。
+     *
+     * @param type    データタイプ
+     * @param groupId グループ ID
+     * @param table   テーブル名
+     * @param column  カラム名
+     * @return テーブルのブロック
+     */
+    private static TableDataBlock table(DataType type, String groupId, String table, String column) {
+        return new TableDataBlock(type, groupId, table, Collections.singletonList(column),
+                Collections.singletonList(Collections.singletonList("1")));
     }
 
     /**

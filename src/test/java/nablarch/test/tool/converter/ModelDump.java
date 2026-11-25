@@ -1,6 +1,7 @@
 package nablarch.test.tool.converter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,8 +25,8 @@ import nablarch.test.tool.converter.model.TestDataSection;
  * ブロックごとに、データタイプ・グループ ID・識別子と、種類ごとの値（テーブル・
  * {@code LIST_MAP} はカラム名と行、ファイルはファイルの種類・ディレクティブ・レコード、電文はディレクティブ・
  * FW 制御ヘッダ・レコード）を書く。ディレクティブと FW 制御ヘッダは、キーの順に並べる（書いた順は意味を持たない）。
- * 値は {@link #value} で書く（{@code null} と文字列の {@code "null"} を区別する）。シートのブロックの並べ方は、
- * {@link #excelSectionAcrossYaml} を参照。
+ * 値は {@link #value} で書く（{@code null} と文字列の {@code "null"} を区別する）。ブロックの並べ方は、
+ * {@link #excelSectionAcrossYaml}（Excel のシート）と {@link #yamlSectionAcrossExcel}（YAML のファイル）を参照。
  * </p>
  */
 final class ModelDump {
@@ -64,17 +65,88 @@ final class ModelDump {
      * @return 比べるための文字列
      */
     static String excelSectionAcrossYaml(TestDataSection section, boolean markEmptyBlockColumns) {
-        Map<DataType, List<TestDataBlock>> bySection = new LinkedHashMap<>();
-        for (TestDataBlock block : section.getBlocks()) {
-            bySection.computeIfAbsent(yamlSection(block.getDataType()), key -> new ArrayList<>()).add(block);
-        }
         StringBuilder sb = new StringBuilder();
-        for (List<TestDataBlock> blocks : bySection.values()) {
-            for (TestDataBlock block : blocks) {
-                sb.append(block(block, markEmptyBlockColumns));
-            }
+        for (TestDataBlock block : groupByYamlSection(section.getBlocks())) {
+            sb.append(block(block, markEmptyBlockColumns));
         }
         return sb.toString();
+    }
+
+    /**
+     * YAML のファイルの中間モデルを、YAML 形式と Excel 形式の書き方の違いをそろえたうえで、比べるための文字列にする。
+     *
+     * <p>
+     * YAML を YAML→Excel→YAML と往復させると、ブロックの並びが変わることがある。変換ツールは YAML を読むとき、
+     * ブロックをセクションごと、セクションの中ではグループ ID ごとにまとめる。固定長と可変長のファイルは、YAML では
+     * 同じセクションに書くが、データタイプは違うので、1 つのグループの中で混ざることがある。一方、変換ツールは
+     * Excel に書くとき、本体がすべて読めるよう、テーブル・ファイル・同期応答メッセージ送信の電文を、データタイプ・
+     * グループ ID の組ごとにまとめる（例: 同じグループの固定長・可変長・固定長は、固定長・固定長・可変長になる）。
+     * そこで、両方の側を次の規則でまとめ直してから比べる。
+     * </p>
+     * <ul>
+     *   <li>データタイプ・グループ ID の組ごとにまとめ直す（組は最初に出てきた順、同じ組の中の並びは変えない）。
+     *       {@code LIST_MAP}・{@code MESSAGE} は、Excel に書くときも読むときも、識別子ごとのブロックのまま、
+     *       まとめない。YAML ではどちらもグループ ID を持たず、セクションの中で、それぞれ 1 つの組になるので、
+     *       この規則でまとめ直しても並びは変わらない。</li>
+     *   <li>{@link #excelSectionAcrossYaml} と同じ規則で、セクションごとにまとめ直す（今の変換ツールの YAML の
+     *       読み込みでは、すでにセクションごとにまとまっているので、念のための処理である）。</li>
+     * </ul>
+     * <p>
+     * 本体は、ブロックをデータタイプ・グループ ID・識別子で探すので、上の 2 つの並びの違いは意味を持たない。ただし、
+     * 1 つのグループで、固定長のファイルの間に同じパスの可変長のファイルが挟まると、並びでセットアップの結果（最後に
+     * 書かれるファイル）が変わる。このそろえ方はその違いを隠すが、そうしたデータは想定しない。
+     * 行が 0 件のテーブル・{@code LIST_MAP} のカラム名は、そのまま書く（どちらの側も YAML から読むので、カラム名が
+     * 残らず、そろえなくても一致する）。
+     * </p>
+     *
+     * @param section YAML のファイルの中間モデル
+     * @return 比べるための文字列
+     */
+    static String yamlSectionAcrossExcel(TestDataSection section) {
+        StringBuilder sb = new StringBuilder();
+        for (TestDataBlock block : groupByYamlSection(groupByDataTypeAndGroupId(section.getBlocks()))) {
+            sb.append(block(block, false));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * ブロックを YAML のセクションごとにまとめ直す。セクションは最初に出てきた順に並べ、同じセクションの中の並びは
+     * 変えない。
+     *
+     * @param blocks ブロック
+     * @return まとめ直したブロック
+     */
+    private static List<TestDataBlock> groupByYamlSection(List<TestDataBlock> blocks) {
+        Map<DataType, List<TestDataBlock>> bySection = new LinkedHashMap<>();
+        for (TestDataBlock block : blocks) {
+            bySection.computeIfAbsent(yamlSection(block.getDataType()), key -> new ArrayList<>()).add(block);
+        }
+        List<TestDataBlock> grouped = new ArrayList<>();
+        for (List<TestDataBlock> section : bySection.values()) {
+            grouped.addAll(section);
+        }
+        return grouped;
+    }
+
+    /**
+     * ブロックを、データタイプとグループ ID の組ごとにまとめ直す。組は最初に出てきた順に並べ、同じ組の中の並びは
+     * 変えない。
+     *
+     * @param blocks ブロック
+     * @return まとめ直したブロック
+     */
+    private static List<TestDataBlock> groupByDataTypeAndGroupId(List<TestDataBlock> blocks) {
+        Map<List<Object>, List<TestDataBlock>> byKey = new LinkedHashMap<>();
+        for (TestDataBlock block : blocks) {
+            byKey.computeIfAbsent(Arrays.<Object>asList(block.getDataType(), block.getGroupId()),
+                    key -> new ArrayList<>()).add(block);
+        }
+        List<TestDataBlock> grouped = new ArrayList<>();
+        for (List<TestDataBlock> group : byKey.values()) {
+            grouped.addAll(group);
+        }
+        return grouped;
     }
 
     /**
