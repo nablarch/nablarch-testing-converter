@@ -17,6 +17,7 @@ import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.yaml.MessageContent;
 import nablarch.test.core.reader.yaml.YamlSection;
 import nablarch.test.tool.converter.DirectiveUtil;
+import nablarch.test.tool.converter.ProvisionalTextEncoding;
 import nablarch.test.tool.converter.TestDataFormatReader;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
@@ -65,10 +66,23 @@ public class YamlFormatReader implements TestDataFormatReader {
      * {@inheritDoc}
      * <p>
      * 1 ファイルを 1 つの {@link TestDataSection} として返す。未知のトップレベルキーは無視する。
+     * 長さが {@code -} のフィールドを読めるよう、既定のディレクティブを仮の文字コードだけに置き換えて読む
+     * （{@link ProvisionalTextEncoding}）。
      * </p>
      */
     @Override
     public TestDataContainer read(String basePath, String resourceName) {
+        return ProvisionalTextEncoding.whileReading(() -> readFile(basePath, resourceName));
+    }
+
+    /**
+     * YAML の 1 ファイルを読み、中間モデルへ写す。
+     *
+     * @param basePath     ディレクトリ
+     * @param resourceName リソース名
+     * @return 1 つのセクションを持つコンテナ
+     */
+    private TestDataContainer readFile(String basePath, String resourceName) {
         Map<String, Object> yaml = accessor.loadRawMap(basePath, resourceName);
         List<TestDataBlock> blocks = new ArrayList<>();
         for (String key : yaml.keySet()) {

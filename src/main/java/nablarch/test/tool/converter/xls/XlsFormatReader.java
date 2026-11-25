@@ -19,6 +19,7 @@ import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.PoiXlsReader;
 import nablarch.test.core.reader.XlsParserAccessor;
 import nablarch.test.tool.converter.DirectiveUtil;
+import nablarch.test.tool.converter.ProvisionalTextEncoding;
 import nablarch.test.tool.converter.TestDataFormatReader;
 import nablarch.test.tool.converter.model.ColumnRowDataBlock;
 import nablarch.test.tool.converter.model.FieldDef;
@@ -77,10 +78,23 @@ public class XlsFormatReader implements TestDataFormatReader {
      * <p>
      * Excel の 1 シートを読み、1 つの {@link TestDataSection} を持つ {@link TestDataContainer} を返す。
      * {@code resourceName} は {@code "ブック名/シート名"}（ブック名 → コンテナ名、シート名 → セクション名）。
+     * 長さが {@code -} のフィールドを読めるよう、既定のディレクティブを仮の文字コードだけに置き換えて読む
+     * （{@link ProvisionalTextEncoding}）。
      * </p>
      */
     @Override
     public TestDataContainer read(String basePath, String resourceName) {
+        return ProvisionalTextEncoding.whileReading(() -> readSheet(basePath, resourceName));
+    }
+
+    /**
+     * Excel の 1 シートを読み、中間モデルへ写す。
+     *
+     * @param basePath     ディレクトリ
+     * @param resourceName リソース名（{@code "ブック名/シート名"}）
+     * @return 1 つのセクションを持つコンテナ
+     */
+    private TestDataContainer readSheet(String basePath, String resourceName) {
         List<BlockHeader> headers = accessor.readHeaders(basePath, resourceName);
         warnInterleavedBlocks(headers, resourceName);
         List<TestDataBlock> blocks = new ArrayList<>();

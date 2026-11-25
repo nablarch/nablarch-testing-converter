@@ -3,6 +3,7 @@ package nablarch.test.tool.converter.yaml;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertTrue;
 
@@ -16,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import nablarch.core.repository.SystemRepository;
 import nablarch.test.core.reader.DataType;
 import nablarch.test.tool.converter.DefaultDirectivesFixture;
 import nablarch.test.tool.converter.model.FieldDef;
@@ -621,6 +623,15 @@ public class YamlFormatReaderRealFileTest {
      * テストの実行時にプロジェクトの既定値に従うはずだったブロックが、変換したときの値で読まれてしまう）。
      * ファイル系・{@code MESSAGE}・送信同期の 3 つの経路を通す。
      * </p>
+     *
+     * <p>
+     * {@code defaultDirectives} は、読むあいだ仮の文字コードだけに置き換わる（{@code ProvisionalTextEncoding}）。
+     * そのため、このテストで置く {@code defaultDirectives}（{@code Windows-31J}）は本体に届かない。
+     * {@code text-encoding} を書いていないブロックで出力に出ないことを確かめているのは、既定値
+     * （{@code Windows-31J}）ではなく仮の文字コード（{@code UTF-8}）である。
+     * 書く {@code text-encoding} は、仮の文字コードとも既定値とも違う {@code EUC-JP} にして、書いた値が優先される
+     * ことを確かめる。
+     * </p>
      */
     @Test
     public void readsOnlyWrittenDirectivesEvenWhenRepositoryHasDefaultDirectives() {
@@ -687,6 +698,64 @@ public class YamlFormatReaderRealFileTest {
             assertThat(sendSync.getDirectives().size(), is(1));
         } finally {
             DefaultDirectivesFixture.restore(previous);
+        }
+    }
+
+    /**
+     * Given: {@code directives} を書かず、長さを {@code -} と書いた固定長ファイルと {@code MESSAGE}。
+     *        システムリポジトリの {@code defaultDirectives} は、文字コードを含まない（{@code record-separator} だけ）。
+     * When : 実 {@code .yaml} を {@code read}。
+     * Then : 読み込みが例外にならず、長さは原文の {@code -} のまま、値も書いたとおりに入る。
+     *        ディレクティブは {@code file-type} だけで、読むときに置いた仮の文字コードは出ない。
+     *        読み終わると、システムリポジトリの既定のディレクティブは読む前の値に戻る。
+     *
+     * <p>
+     * 担保する観点: 文字コードをプロジェクトの既定のディレクティブに任せたブロックでも、長さが {@code -} の
+     * フィールドを読めること（本体は、このフィールドのバイト長をブロックの文字コードで求めるため、文字コードが
+     * 無いと止まる）。
+     * </p>
+     */
+    @Test
+    public void readsOmittedFieldLengthWithoutTextEncoding() {
+        // Given
+        Map<String, String> placed = Collections.singletonMap("record-separator", "CRLF");
+        Object previous = DefaultDirectivesFixture.putDefaultDirectives(placed);
+        try {
+            // When
+            TestDataContainer container = YamlFixture.read(dir(), ""
+                    + "setup_files:\n"
+                    + "  - path: \"om.dat\"\n"
+                    + "    type: \"fixed\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"f1\", type: \"半角英字\", length: \"-\"}\n"
+                    + "        rows:\n"
+                    + "          - [\"abcd\"]\n"
+                    + "messages:\n"
+                    + "  - id: \"msg\"\n"
+                    + "    fw_header:\n"
+                    + "      \"requestId\": \"RM01\"\n"
+                    + "    records:\n"
+                    + "      - fields:\n"
+                    + "          - {name: \"body\", type: \"半角\", length: \"-\"}\n"
+                    + "        rows:\n"
+                    + "          - [\"<a>1</a>\"]\n");
+
+            // Then
+            List<TestDataBlock> blocks = YamlFixture.blocks(container);
+            assertThat("ブロック数", blocks.size(), is(2));
+            FileDataBlock file = (FileDataBlock) blocks.get(0);
+            assertThat(file.getRecords().get(0).getFields().get(0).getLength(), is("-"));
+            assertThat(file.getRecords().get(0).getRows(), is(Arrays.asList(Arrays.asList("abcd"))));
+            assertThat(file.getDirectives(), is(Collections.singletonMap("file-type", "Fixed")));
+            MessageDataBlock message = (MessageDataBlock) blocks.get(1);
+            assertThat(message.getRecords().get(0).getFields().get(0).getLength(), is("-"));
+            assertThat(message.getRecords().get(0).getRows(), is(Arrays.asList(Arrays.asList("<a>1</a>"))));
+            assertThat(message.getDirectives(), is(Collections.singletonMap("file-type", "Fixed")));
+            assertThat("既定のディレクティブは読む前の値に戻る",
+                    SystemRepository.getObject("defaultDirectives"), is(sameInstance((Object) placed)));
+        } finally {
+            DefaultDirectivesFixture.restoreDefaultDirectives(previous);
         }
     }
 

@@ -9,7 +9,6 @@ import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -99,8 +98,8 @@ import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
  * （{@link #skipsEmptyObjectRowAndKeepsFollowingRowInTable} ／
  * {@link #skipsEmptyObjectRowAndKeepsFollowingRowInListMap}）は、記法どおりの仕様を書いている。
  * 後続行にしかないカラムが消える・レコード断片の不足要素の空文字補完・{@code id} 重複・
- * 長さ省略記法の {@code NullPointerException}・カラム名の大文字化による衝突・引用符なしスカラーの空白と
- * {@code #} 以降の脱落は、記法の定めに反しないか原因が本ツールの外にあるため、本ツールでは変えない
+ * カラム名の大文字化による衝突・引用符なしスカラーの空白と {@code #} 以降の脱落は、
+ * 記法の定めに反しないか原因が本ツールの外にあるため、本ツールでは変えない
  * （理由は各テストに記す）。
  * </p>
  *
@@ -158,27 +157,6 @@ public class YamlFormatReaderInvalidInputTest {
             locations.add(message.getInstanceLocation().toString());
         }
         return locations;
-    }
-
-    /**
-     * 指定のクラス・メソッドの段がスタックトレースに含まれるかを返す。
-     *
-     * <p>
-     * 段の位置（{@code [0]} / {@code [1]}）で見ないのは、最内段が JDK の実装で動くためである。
-     * </p>
-     *
-     * @param thrown     送出された例外
-     * @param className  探すクラスの完全修飾名
-     * @param methodName 探すメソッド名
-     * @return 含まれるなら {@code true}
-     */
-    private static boolean hasFrame(Throwable thrown, String className, String methodName) {
-        for (StackTraceElement frame : thrown.getStackTrace()) {
-            if (className.equals(frame.getClassName()) && methodName.equals(frame.getMethodName())) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -874,50 +852,46 @@ public class YamlFormatReaderInvalidInputTest {
     // ------------------------------------------------------------------ 長さ省略記法
 
     /**
-     * Given: 長さ省略記法 {@code "-"} を使い、{@code text-encoding} を書かないファイルエントリ
+     * Given: 長さ省略記法（長さを {@code "-"} と書く記法）を使い、{@code text-encoding} を書かないファイルエントリ
      *        （スキーマ {@code $defs.field_def.properties.length} は {@code "-"} を許し、
      *        description もオンデマンド計算として意味を定めている）。
      * When : 実 {@code .yaml} を {@code read}。
-     * Then : {@code NullPointerException}（メッセージ無し）で止まる。
+     * Then : 例外にならず、{@code FieldDef.length} には原文 {@code "-"} が入る。
+     *        {@code text-encoding} は出力に現れない。
      *
      * <p>
-     * 器がオンデマンド長を求めるために値のバイト長を計算する際、ディレクティブ由来の文字セットが
-     * {@code null} のままだからである。例外が本体 {@code DataFileFragment} で生じ、NTF の記法は例外の型・
-     * メッセージを定めていないため修正しない（どのファイルのどのフィールドかを添えて包み直すのは改善提案に留まる）。
+     * 器は、オンデマンド長を求めるために、値のバイト長をディレクティブの文字コードで計算する。
+     * 文字コードを書かずにプロジェクトの既定のディレクティブに任せたエントリも読めるよう、
+     * {@link YamlFormatReader} は読むあいだだけ、既定のディレクティブを仮の文字コードだけに置き換える
+     * （{@link nablarch.test.tool.converter.ProvisionalTextEncoding}）。
      * </p>
      *
      * <p>
-     * <b>例外の型とメッセージだけでなく、発生箇所もアサートする。</b>型とメッセージ {@code null} だけでは
-     * フィクスチャ側の不備で出た {@code NullPointerException} でも緑になり、
-     * 「長さ計算の場所で・診断情報なしに落ちる」という本課題の主張を固定できないためである。
-     * </p>
-     *
-     * <p>
-     * 見るのは<b>器の呼び出し段が居ること</b>だけで、段の位置も行番号も見ない。
-     * NPE を投げる最内段は JDK の実装次第で動く（JDK 17 では
-     * {@code String#getBytes(Charset)} の {@code null} 判定だが、{@code Objects#requireNonNull} へ
-     * 変われば別クラスになる）。本課題の主張は最内段ではなく<b>呼び出し元</b>にあるためである。
+     * このクラスでは、長さ省略記法の扱いを、すぐ下の {@code text-encoding} を書いたテストと対にして
+     * 記録する。
+     * 電文を含む実ファイルでの確認と、読み終わったあとにシステムリポジトリが元に戻ることの確認は、
+     * {@code YamlFormatReaderRealFileTest#readsOmittedFieldLengthWithoutTextEncoding} が受け持つ。
      * </p>
      */
     @Test
-    public void failsWithNullPointerExceptionWhenOndemandLengthIsUsedWithoutTextEncoding() {
+    public void readsOndemandLengthNotationWithoutTextEncoding() {
         // Given / When
-        NullPointerException thrown = assertThrows(NullPointerException.class,
-                () -> YamlFixture.read(dir(), ""
-                        + "setup_files:\n"
-                        + "  - path: \"f.dat\"\n"
-                        + "    type: \"fixed\"\n"
-                        + "    records:\n"
-                        + "      - fields:\n"
-                        + "          - {name: \"f1\", type: \"半角英字\", length: \"-\"}\n"
-                        + "        rows:\n"
-                        + "          - [\"abcd\"]\n"));
+        TestDataContainer container = YamlFixture.read(dir(), ""
+                + "setup_files:\n"
+                + "  - path: \"f.dat\"\n"
+                + "    type: \"fixed\"\n"
+                + "    records:\n"
+                + "      - fields:\n"
+                + "          - {name: \"f1\", type: \"半角英字\", length: \"-\"}\n"
+                + "        rows:\n"
+                + "          - [\"abcd\"]\n");
 
         // Then
-        assertThat("どのファイルのどのフィールドかを示す手掛かりが無い",
-                thrown.getMessage(), is(nullValue()));
-        assertTrue("器のオンデマンド長計算から出た NPE であること: " + Arrays.toString(thrown.getStackTrace()),
-                hasFrame(thrown, "nablarch.test.core.file.DataFileFragment", "replaceFieldSize"));
+        RecordLayout record = onlyRecord(container);
+        assertThat(record.getFields().get(0).getLength(), is("-"));
+        assertThat(record.getRows(), is(Arrays.asList(Arrays.asList("abcd"))));
+        FileDataBlock file = (FileDataBlock) YamlFixture.blocks(container).get(0);
+        assertThat("仮の文字コードは出力に現れない", file.getDirectives().containsKey("text-encoding"), is(false));
     }
 
     /**
@@ -927,8 +901,7 @@ public class YamlFormatReaderInvalidInputTest {
      *        （器が導出する実バイト長 {@code "4"} ではない）。
      *
      * <p>
-     * {@link #failsWithNullPointerExceptionWhenOndemandLengthIsUsedWithoutTextEncoding} との差は
-     * {@code text-encoding} の有無だけである（{@code NullPointerException} の原因の切り分け）。
+     * {@link #readsOndemandLengthNotationWithoutTextEncoding} との差は {@code text-encoding} の有無だけである。
      * </p>
      */
     @Test
@@ -950,6 +923,41 @@ public class YamlFormatReaderInvalidInputTest {
         RecordLayout record = onlyRecord(container);
         assertThat(record.getFields().get(0).getLength(), is("-"));
         assertThat(record.getRows(), is(Arrays.asList(Arrays.asList("abcd"))));
+    }
+
+    /**
+     * Given: {@code messages} のフィールドで {@code length} を省略した YAML（{@code text-encoding} は書かない）。
+     * When : 実 {@code .yaml} を {@code read}。
+     * Then : {@link IllegalArgumentException} で止まり、メッセージにフィールド名が入る。
+     *
+     * <p>
+     * 本体は、電文のフィールドで長さを省略すると {@code "-"}（オンデマンド計算）として読む。
+     * 変換ツールのリーダは、省略した長さを {@code "-"} に補わず、原文のまま（{@code null}）中間モデルへ渡す。
+     * 中間モデルは、長さの無いフィールド定義を受け付けない（記法は、名前・型・長さの 3 つをそろえて書くことを
+     * 求めるため、長さを落とすと記法どおりに書き出せない）。
+     * 仮の文字コード（{@link nablarch.test.tool.converter.ProvisionalTextEncoding}）で本体が読めるようになっても、
+     * 長さを省略した電文は、これまでどおり変換の対象外であることを固定する。
+     * </p>
+     */
+    @Test
+    public void failsWhenMessageFieldLengthIsOmitted() {
+        // Given / When
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> YamlFixture.read(dir(), ""
+                        + "messages:\n"
+                        + "  - id: \"msg\"\n"
+                        + "    fw_header:\n"
+                        + "      \"requestId\": \"RM01\"\n"
+                        + "    records:\n"
+                        + "      - fields:\n"
+                        + "          - {name: \"body\", type: \"半角\"}\n"
+                        + "        rows:\n"
+                        + "          - [\"abc\"]\n"));
+
+        // Then
+        assertThat(thrown.getMessage(),
+                containsString("固定長ファイル・電文でフィールド長を持たないフィールド定義は保持できません"));
+        assertThat(thrown.getMessage(), containsString("body"));
     }
 
     // ------------------------------------------------------------------ ディレクティブ値

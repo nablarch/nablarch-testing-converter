@@ -8,6 +8,7 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
+import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
 
@@ -20,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import nablarch.core.repository.SystemRepository;
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.XlsParserAccessor;
 import nablarch.test.tool.converter.DefaultDirectivesFixture;
@@ -507,6 +509,62 @@ public class XlsFormatReaderRealFileTest {
     }
 
     /**
+     * Given: 文字コードの行を書かず、長さを {@code -} と書いた {@code SETUP_FIXED} と {@code MESSAGE} の
+     *        実 {@code .xlsx}。システムリポジトリの {@code defaultDirectives} は、文字コードを含まない
+     *        （{@code record-separator} だけ）。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : 読み込みが例外にならず、長さは原文の {@code -} のまま、値も書いたとおりに入る。
+     *        ディレクティブは {@code file-type} だけで、読むときに置いた仮の文字コードは出ない。
+     *        読み終わると、システムリポジトリの既定のディレクティブは読む前の値に戻る。
+     *
+     * <p>
+     * 担保する観点: 文字コードをプロジェクトの既定のディレクティブに任せたブロックでも、長さが {@code -} の
+     * フィールドを読めること（本体は、このフィールドのバイト長をブロックの文字コードで求めるため、文字コードが
+     * 無いと止まる）。
+     * </p>
+     */
+    @Test
+    public void readsOmittedFieldLengthWithoutTextEncodingFromRealBook() {
+        // Given
+        book().row(text("SETUP_FIXED=om.dat"))
+                .row(text("rt"), text("f1"))
+                .row(blank(), text("半角英字"))
+                .row(blank(), text("-"))
+                .row(blank(), text("abcd"))
+                .row(text("MESSAGE=msg"))
+                .row(text("requestId"), text("RM01"))
+                .row(text("no"), text("body"))
+                .row(blank(), text("半角"))
+                .row(blank(), text("-"))
+                .row(text("1"), text("<a>1</a>"))
+                .writeTo(dir());
+
+        Map<String, String> placed = Collections.singletonMap("record-separator", "CRLF");
+        Object previous = DefaultDirectivesFixture.putDefaultDirectives(placed);
+        try {
+            // When
+            List<TestDataBlock> blocks = blocks();
+
+            // Then
+            assertThat("ブロック数", blocks.size(), is(2));
+            FileDataBlock file = (FileDataBlock) blocks.get(0);
+            assertThat(file.getRecords().get(0).getFields().get(0).getLength(), is("-"));
+            assertThat(file.getRecords().get(0).getRows(), is(Arrays.asList(Arrays.asList("abcd"))));
+            assertThat(file.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(file.getDirectives(), 1);
+            MessageDataBlock message = (MessageDataBlock) blocks.get(1);
+            assertThat(message.getRecords().get(0).getFields().get(0).getLength(), is("-"));
+            assertThat(message.getRecords().get(0).getRows(), is(Arrays.asList(Arrays.asList("<a>1</a>"))));
+            assertThat(message.getDirectives().get("file-type"), is("Fixed"));
+            assertDirectiveCount(message.getDirectives(), 1);
+            assertThat("既定のディレクティブは読む前の値に戻る",
+                    SystemRepository.getObject("defaultDirectives"), is(sameInstance((Object) placed)));
+        } finally {
+            DefaultDirectivesFixture.restoreDefaultDirectives(previous);
+        }
+    }
+
+    /**
      * Given: ディレクティブ行を 1 行も持たない {@code EXPECTED_FIXED} ブロックの実 {@code .xlsx}。
      * When : 実 {@code .xlsx} を {@code read}。
      * Then : データタイプ {@code EXPECTED_FIXED} の {@link FileDataBlock} が生成される。
@@ -623,6 +681,15 @@ public class XlsFormatReaderRealFileTest {
      * 担保する観点: 本体が取り込む既定のディレクティブを、ブロックに書かれた値として出力しないこと（出力すると、
      * テストの実行時にプロジェクトの既定値に従うはずだったブロックが、変換したときの値で読まれてしまう）。
      * ファイル系・{@code MESSAGE}・送信同期の 3 つの経路を通す。
+     * </p>
+     *
+     * <p>
+     * {@code defaultDirectives} は、読むあいだ仮の文字コードだけに置き換わる（{@code ProvisionalTextEncoding}）。
+     * そのため、このテストで置く {@code defaultDirectives}（{@code Windows-31J}）は本体に届かない。
+     * {@code text-encoding} を書いていないブロックで出力に出ないことを確かめているのは、既定値
+     * （{@code Windows-31J}）ではなく仮の文字コード（{@code UTF-8}）である。
+     * 書く {@code text-encoding} は、仮の文字コードとも既定値とも違う {@code EUC-JP} にして、書いた値が優先される
+     * ことを確かめる。
      * </p>
      */
     @Test

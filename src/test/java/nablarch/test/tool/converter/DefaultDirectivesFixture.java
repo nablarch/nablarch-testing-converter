@@ -13,6 +13,8 @@ import nablarch.core.repository.SystemRepository;
  * 本体（nablarch-testing）のテストの設定（{@code src/test/resources/unit-test.xml}）と同じ 3 つの登録名
  * （{@code defaultDirectives}・{@code fixedLengthDirectives}・{@code variableLengthDirectives}）で置く。
  * 値はテスト用に変えている。
+ * なお、{@code defaultDirectives} は、リーダが読むあいだ仮の文字コードだけに置き換わる
+ * （{@link ProvisionalTextEncoding}）。
  * </p>
  */
 public final class DefaultDirectivesFixture {
@@ -45,6 +47,30 @@ public final class DefaultDirectivesFixture {
         }
         SystemRepository.load(() -> components);
         return previous;
+    }
+
+    /**
+     * システムリポジトリの {@code defaultDirectives} だけを置く。
+     *
+     * @param directives 置く既定のディレクティブ
+     * @return 置く前の値（{@link #restoreDefaultDirectives} に渡す）
+     */
+    public static Object putDefaultDirectives(Map<String, String> directives) {
+        Object previous = SystemRepository.getObject("defaultDirectives");
+        final Map<String, Object> components =
+                Collections.<String, Object>singletonMap("defaultDirectives", directives);
+        SystemRepository.load(() -> components);
+        return previous;
+    }
+
+    /**
+     * システムリポジトリの {@code defaultDirectives} を、{@link #putDefaultDirectives} で置く前の値に戻す。
+     *
+     * @param previous 置く前の値
+     */
+    public static void restoreDefaultDirectives(Object previous) {
+        final Map<String, Object> components = Collections.singletonMap("defaultDirectives", previous);
+        SystemRepository.load(() -> components);
     }
 
     /**

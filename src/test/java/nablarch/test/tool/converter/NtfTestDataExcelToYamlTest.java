@@ -124,10 +124,6 @@ public class NtfTestDataExcelToYamlTest {
      *   <li>{@code MessageParserTest/testParseAddFields}: FW 制御ヘッダに項目（{@code addFields}）を足している。本体のテストが
      *       専用の FW 制御ヘッダの定義（{@code reader.xml}）を読み込んだときだけ読める。定義が無いと、足した項目から後ろが
      *       ずれて読まれ、型を変換できずに例外になる。</li>
-     *   <li>{@code MessagingRequestTestSupportTest/testUseStructFwHeaderDefXML}・{@code testUseStructFwHeaderDefJSON}:
-     *       構造化データ（XML・JSON）の電文で、フィールドの長さを {@code -} と書き、文字コードを書いていない。
-     *       本体は既定のディレクティブの文字コードで長さを求めるが、変換ツールは既定のディレクティブを読まないため、
-     *       文字コードが分からず読めない。</li>
      * </ul>
      */
     private static final Map<String, Map<String, Class<? extends Throwable>>> UNCONVERTIBLE_SHEETS = new HashMap<>();
@@ -141,8 +137,6 @@ public class NtfTestDataExcelToYamlTest {
                 UnsupportedCharsetException.class, "message");
         unconvertible("java/nablarch/test/core/messaging/MessageParserTest.xls", IllegalArgumentException.class,
                 "testParse", "testParseAddFields");
-        unconvertible("java/nablarch/test/core/messaging/MessagingRequestTestSupportTest.xls",
-                NullPointerException.class, "testUseStructFwHeaderDefXML", "testUseStructFwHeaderDefJSON");
     }
 
     /**

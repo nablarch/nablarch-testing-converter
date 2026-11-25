@@ -26,6 +26,8 @@ public final class DirectiveUtil {
      * （{@code defaultDirectives}・{@code fixedLengthDirectives}・{@code variableLengthDirectives}）である。
      * これを出力すると、既定値が、変換後のブロックに書かれた値になる。そのため、テストの実行時にプロジェクトの
      * 既定値に従うはずだったブロックが、変換したときの値で読まれてしまう。
+     * 読むあいだだけ {@code defaultDirectives} の代わりに置く仮の文字コード（{@link ProvisionalTextEncoding}）も、
+     * 同じ理由で出力しない。
      * </p>
      * <p>
      * {@code file-type} は、本体がファイルの種類（固定長・可変長）から必ず設定する値で、これまでも出力して
