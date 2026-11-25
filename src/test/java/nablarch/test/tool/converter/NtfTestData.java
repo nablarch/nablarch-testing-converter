@@ -9,14 +9,19 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+
+import nablarch.test.core.reader.DataType;
+import nablarch.test.tool.converter.ParserComparison.Block;
+import nablarch.test.tool.converter.ParserComparison.Failure;
 
 /**
  * NTF 本体（nablarch-testing）のテストデータの写しの場所と一覧、および全件の比較で特別に扱うものの登録。
@@ -33,7 +38,9 @@ final class NtfTestData {
     static final String DIR = "src/test/resources/nablarch/test/tool/converter/ntf-testdata";
 
     /**
-     * 変換ツールが読めないシート（ブックの、{@value #DIR} からの相対パス → シート名 → 読めない原因の例外の型）。
+     * 変換ツールが読めないシート（ブックの、{@value #DIR} からの相対パス → 登録）。
+     * どのシートも、この比較の設定（本体のテスト専用の設定を読み込まない）では、本体の Excel 用のパーサでも
+     * 同じ例外になる。
      *
      * <ul>
      *   <li>{@code test*DuplicateName}: 1 つのレコードにフィールド名が重複している。本体も例外にする異常系のテストデータである。</li>
@@ -45,22 +52,26 @@ final class NtfTestData {
      *       ずれて読まれ、型を変換できずに例外になる。</li>
      * </ul>
      */
-    private static final Map<String, Map<String, Class<? extends Throwable>>> UNCONVERTIBLE_SHEETS = new HashMap<>();
+    private static final Map<String, List<UnconvertibleSheet>> UNCONVERTIBLE_SHEETS = new HashMap<>();
 
     static {
-        unconvertible("java/nablarch/test/core/file/FileSupportTest.xls", IllegalArgumentException.class,
-                "testFixedDuplicateName", "testVariableDuplicateName");
-        unconvertible("java/nablarch/test/core/file/FileSupportWithDbLessTestDataParserTest.xls",
-                IllegalArgumentException.class, "testFixedDuplicateName", "testVariableDuplicateName");
-        unconvertible("java/nablarch/test/core/messaging/data/RM11AC0297.xls",
-                UnsupportedCharsetException.class, "message");
-        unconvertible("java/nablarch/test/core/messaging/MessageParserTest.xls", IllegalArgumentException.class,
-                "testParse", "testParseAddFields");
+        Failure duplicateName = new Failure(IllegalArgumentException.class,
+                "Duplicate field names are not permitted in a record.");
+        for (String book : new String[] {"java/nablarch/test/core/file/FileSupportTest.xls",
+                "java/nablarch/test/core/file/FileSupportWithDbLessTestDataParserTest.xls"}) {
+            unconvertible(book, "testFixedDuplicateName", duplicateName);
+            unconvertible(book, "testVariableDuplicateName", duplicateName);
+        }
+        unconvertible("java/nablarch/test/core/messaging/data/RM11AC0297.xls", "message",
+                new Failure(UnsupportedCharsetException.class, "hoge"));
+        unconvertible("java/nablarch/test/core/messaging/MessageParserTest.xls", "testParse",
+                new Failure(IllegalArgumentException.class, "can't convert value [X]."));
+        unconvertible("java/nablarch/test/core/messaging/MessageParserTest.xls", "testParseAddFields",
+                new Failure(IllegalArgumentException.class, "can't convert value [moge]."));
     }
 
     /**
-     * 両方のパーサが例外になる、異常系のテストデータのブロック
-     * （ブックの、{@value #DIR} からの相対パス・リソース名・問い合わせ → 原因の例外の型）。
+     * 両方のパーサが例外になる、異常系のテストデータのブロック（ブックの、{@value #DIR} からの相対パス → 登録）。
      *
      * <ul>
      *   <li>{@code RM11AC0206/message}・{@code RM11AC0207/message} の要求電文の本文: フィールドの長さに数値でない値
@@ -68,13 +79,14 @@ final class NtfTestData {
      *       （{@code MockMessagingClientTest#testInvalidFormatWith404}・{@code testInvalidFormat}）のテストデータである。</li>
      * </ul>
      */
-    private static final Map<String, Class<? extends Throwable>> EXCEPTION_BLOCKS = new HashMap<>();
+    private static final Map<String, List<ExceptionBlock>> EXCEPTION_BLOCKS = new HashMap<>();
 
     static {
-        EXCEPTION_BLOCKS.put("java/nablarch/test/core/messaging/data/RM11AC0206.xls RM11AC0206/message "
-                + "EXPECTED_REQUEST_BODY_MESSAGES groupId=[] id=[RM11AC0206]", NumberFormatException.class);
-        EXCEPTION_BLOCKS.put("java/nablarch/test/core/messaging/data/RM11AC0207.xls RM11AC0207/message "
-                + "EXPECTED_REQUEST_BODY_MESSAGES groupId=[] id=[RM11AC0207]", NumberFormatException.class);
+        Failure lengthNotNumber = new Failure(NumberFormatException.class, "For input string: \"-\"");
+        for (String id : new String[] {"RM11AC0206", "RM11AC0207"}) {
+            exceptionBlock("java/nablarch/test/core/messaging/data/" + id + ".xls", id + "/message",
+                    new Block(DataType.EXPECTED_REQUEST_BODY_MESSAGES, "", id), lengthNotNumber);
+        }
     }
 
     /** インスタンス化させない。 */
@@ -82,47 +94,146 @@ final class NtfTestData {
     }
 
     /**
-     * 変換ツールが読めないシートを登録する。
-     *
-     * @param book   ブックの、{@value #DIR} からの相対パス
-     * @param cause  読めない原因の例外の型
-     * @param sheets シート名
+     * 変換ツールが読めないシートの登録。
      */
-    private static void unconvertible(String book, Class<? extends Throwable> cause, String... sheets) {
-        Map<String, Class<? extends Throwable>> map =
-                UNCONVERTIBLE_SHEETS.computeIfAbsent(book, key -> new LinkedHashMap<>());
-        for (String sheet : sheets) {
-            map.put(sheet, cause);
+    static final class UnconvertibleSheet {
+
+        /** シート名 */
+        final String sheet;
+
+        /** 期待する例外（変換ツールで読んでも、本体の Excel 用のパーサで読んでも） */
+        final Failure failure;
+
+        /**
+         * コンストラクタ。
+         *
+         * @param sheet   シート名
+         * @param failure 期待する例外（変換ツールで読んでも、本体の Excel 用のパーサで読んでも）
+         */
+        UnconvertibleSheet(String sheet, Failure failure) {
+            this.sheet = sheet;
+            this.failure = failure;
         }
     }
 
     /**
-     * ブックの、変換ツールが読めないシートを返す。
-     *
-     * @param book ブックの、{@value #DIR} からの相対パス
-     * @return シート名 → 読めない原因の例外の型（無い場合は空）
+     * 両方のパーサが例外になるブロックの登録。
      */
-    static Map<String, Class<? extends Throwable>> unconvertibleSheets(String book) {
-        return UNCONVERTIBLE_SHEETS.getOrDefault(book, Collections.<String, Class<? extends Throwable>>emptyMap());
+    static final class ExceptionBlock {
+
+        /** リソース名 */
+        final String resource;
+
+        /** ブロック */
+        final Block block;
+
+        /** 期待する例外 */
+        final Failure failure;
+
+        /**
+         * コンストラクタ。
+         *
+         * @param resource リソース名
+         * @param block    ブロック
+         * @param failure  期待する例外
+         */
+        ExceptionBlock(String resource, Block block, Failure failure) {
+            this.resource = resource;
+            this.block = block;
+            this.failure = failure;
+        }
+
+        @Override
+        public String toString() {
+            return resource + " " + block + "（" + failure + "）";
+        }
     }
 
     /**
-     * シートの、両方のパーサが例外になるブロックの登録を返す。
+     * 変換ツールが読めないシートを登録する。
+     *
+     * @param book    ブックの、{@value #DIR} からの相対パス
+     * @param sheet   シート名
+     * @param failure 期待する例外（変換ツールで読んでも、本体の Excel 用のパーサで読んでも）
+     * @throws IllegalStateException 同じシートを登録済みの場合
+     */
+    private static void unconvertible(String book, String sheet, Failure failure) {
+        List<UnconvertibleSheet> sheets = UNCONVERTIBLE_SHEETS.computeIfAbsent(book, key -> new ArrayList<>());
+        for (UnconvertibleSheet registered : sheets) {
+            if (registered.sheet.equals(sheet)) {
+                throw new IllegalStateException("同じシートを 2 回登録した: " + book + " " + sheet);
+            }
+        }
+        sheets.add(new UnconvertibleSheet(sheet, failure));
+    }
+
+    /**
+     * 両方のパーサが例外になるブロックを登録する。
      *
      * @param book     ブックの、{@value #DIR} からの相対パス
      * @param resource リソース名
-     * @return 問い合わせ（例: {@code EXPECTED_REQUEST_BODY_MESSAGES groupId=[] id=[RM11AC0206]}）→ 原因の例外の型
-     *         （無い場合は空）
+     * @param block    ブロック
+     * @param failure  期待する例外
+     * @throws IllegalStateException 同じブロックを登録済みの場合
      */
-    static Map<String, Class<? extends Throwable>> exceptionBlocks(String book, String resource) {
-        String prefix = book + " " + resource + " ";
-        Map<String, Class<? extends Throwable>> blocks = new HashMap<>();
-        for (Map.Entry<String, Class<? extends Throwable>> entry : EXCEPTION_BLOCKS.entrySet()) {
-            if (entry.getKey().startsWith(prefix)) {
-                blocks.put(entry.getKey().substring(prefix.length()), entry.getValue());
+    private static void exceptionBlock(String book, String resource, Block block, Failure failure) {
+        List<ExceptionBlock> blocks = EXCEPTION_BLOCKS.computeIfAbsent(book, key -> new ArrayList<>());
+        for (ExceptionBlock registered : blocks) {
+            if (registered.resource.equals(resource) && registered.block.equals(block)) {
+                throw new IllegalStateException("同じブロックを 2 回登録した: " + book + " " + resource + " " + block);
             }
         }
-        return blocks;
+        blocks.add(new ExceptionBlock(resource, block, failure));
+    }
+
+    /**
+     * ブックの、変換ツールが読めないシートの登録を返す。
+     *
+     * @param book ブックの、{@value #DIR} からの相対パス
+     * @return 登録（無い場合は空）
+     */
+    static List<UnconvertibleSheet> unconvertibleSheets(String book) {
+        return Collections.unmodifiableList(
+                UNCONVERTIBLE_SHEETS.getOrDefault(book, Collections.<UnconvertibleSheet>emptyList()));
+    }
+
+    /**
+     * ブックの、両方のパーサが例外になるブロックの登録を返す。
+     *
+     * @param book ブックの、{@value #DIR} からの相対パス
+     * @return 登録（無い場合は空）
+     */
+    static List<ExceptionBlock> exceptionBlocks(String book) {
+        return Collections.unmodifiableList(
+                EXCEPTION_BLOCKS.getOrDefault(book, Collections.<ExceptionBlock>emptyList()));
+    }
+
+    /**
+     * 登録のうち、1 つのシートのものを、比べる処理に渡す形にする。
+     *
+     * @param blocks   ブックの、両方のパーサが例外になるブロックの登録
+     * @param resource リソース名
+     * @return ブロック → 期待する例外（無い場合は空）
+     */
+    static Map<Block, Failure> ofSheet(List<ExceptionBlock> blocks, String resource) {
+        Map<Block, Failure> sheet = new HashMap<>();
+        for (ExceptionBlock block : blocks) {
+            if (block.resource.equals(resource)) {
+                sheet.put(block.block, block.failure);
+            }
+        }
+        return sheet;
+    }
+
+    /**
+     * 登録のあるブックを返す（変換ツールが読めないシートか、両方のパーサが例外になるブロックを登録したブック）。
+     *
+     * @return ブックの、{@value #DIR} からの相対パス
+     */
+    static Set<String> registeredBooks() {
+        Set<String> books = new TreeSet<>(UNCONVERTIBLE_SHEETS.keySet());
+        books.addAll(EXCEPTION_BLOCKS.keySet());
+        return books;
     }
 
     /**

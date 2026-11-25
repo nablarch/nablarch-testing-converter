@@ -87,8 +87,10 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  *
  * <p>
  * 両方のパーサが例外になったブロックは、一致とはみなさず、違いとして足す。中身を比べられていないためである。
- * 本体も例外にする異常系のテストデータのブロックだけは、呼ぶ側が登録を渡し（{@link NtfTestData#exceptionBlocks}）、
- * 両方のパーサが登録した型の例外になることを確かめる。
+ * 本体も例外にする異常系のテストデータのブロックだけは、呼ぶ側が登録を渡し（{@link NtfTestData#ofSheet}）、
+ * 両方のパーサが同じ型の例外（外側の例外と根本の原因の型が同じ）になり、どちらのパーサの例外も、登録した例外
+ * （{@link Failure}）に当たることを確かめる。
+ * 比べたブロックを返すので、呼ぶ側は、比べなかったブロックの登録を見つけられる。
  * </p>
  */
 final class ParserComparison {
@@ -129,42 +131,169 @@ final class ParserComparison {
     }
 
     /**
+     * 比べる 1 つのブロック（パーサへの問い合わせの単位）。データタイプ・グループ ID・識別子で決まる。
+     *
+     * <p>
+     * パーサの API は、ブロックのデータタイプと 1 対 1 に対応しない。そのため、このクラスのデータタイプは、見出しに
+     * 書いたものではなく、問い合わせに使うデータタイプ（{@link Query}）である。例えば見出しの
+     * {@code EXPECTED_COMPLETE_TABLE}（{@code DataType.EXPECTED_COMPLETED}）は {@code EXPECTED_TABLE_DATA} に、
+     * 可変長のファイルは固定長のファイルのデータタイプになる。
+     * </p>
+     */
+    static final class Block {
+
+        /** 問い合わせに使うデータタイプ */
+        private final DataType type;
+
+        /** グループ ID（括弧を付けない値。指定なしは空文字） */
+        private final String groupId;
+
+        /**
+         * 識別子（{@code LIST_MAP}・{@code MESSAGE}・グループ ID の無い同期応答メッセージ送信の電文だけが使う。
+         * ほかは空文字）
+         */
+        private final String id;
+
+        /**
+         * コンストラクタ。
+         *
+         * @param type    問い合わせに使うデータタイプ
+         * @param groupId グループ ID（括弧を付けない値。指定なしは空文字）
+         * @param id      識別子（使わないデータタイプでは空文字）
+         */
+        Block(DataType type, String groupId, String id) {
+            this.type = Objects.requireNonNull(type, "type");
+            this.groupId = Objects.requireNonNull(groupId, "groupId");
+            this.id = Objects.requireNonNull(id, "id");
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof Block)) {
+                return false;
+            }
+            Block other = (Block) o;
+            return type == other.type && groupId.equals(other.groupId) && id.equals(other.id);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(type, groupId, id);
+        }
+
+        @Override
+        public String toString() {
+            return type + " groupId=[" + groupId + "] id=[" + id + "]";
+        }
+    }
+
+    /**
+     * 期待する例外。根本の原因の型と、メッセージに含む文字列で決まる。
+     */
+    static final class Failure {
+
+        /** 根本の原因の型 */
+        private final Class<? extends Throwable> cause;
+
+        /** メッセージに含む文字列 */
+        private final String message;
+
+        /**
+         * コンストラクタ。
+         *
+         * @param cause   根本の原因の型
+         * @param message メッセージに含む文字列
+         */
+        Failure(Class<? extends Throwable> cause, String message) {
+            this.cause = Objects.requireNonNull(cause, "cause");
+            this.message = Objects.requireNonNull(message, "message");
+        }
+
+        /**
+         * 根本の原因が、期待する例外に当たるかを判定する。型は、サブクラスではなく同じ型であることを求める。
+         *
+         * @param rootCause 根本の原因（例外にならなかった場合は {@code null}）
+         * @return 当たる場合は {@code true}
+         */
+        boolean matches(Throwable rootCause) {
+            return rootCause != null && rootCause.getClass() == cause
+                    && rootCause.getMessage() != null && rootCause.getMessage().contains(message);
+        }
+
+        @Override
+        public String toString() {
+            return cause.getName() + "、メッセージに [" + message + "] を含む";
+        }
+    }
+
+    /**
      * 元の Excel のブックにある 1 シートを 2 つのパーサで読み、ブロックごとの戻り値と存在の判定を比べる。
      * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
      *
      * @param excelDir        元の Excel のブックのディレクトリ（比べるブロックの一覧と {@link DbInfo} を作るのに使う）
      * @param resource        リソース名
-     * @param left            比べる側の一方（例外になるブロックの登録は、こちらの戻り値で確かめる）
+     * @param left            比べる側の一方
      * @param right           比べる側のもう一方
-     * @param exceptionBlocks このシートの、両方のパーサが例外になるブロックの登録（問い合わせ → 原因の例外の型）
+     * @param exceptionBlocks このシートの、両方のパーサが例外になるブロックの登録（ブロック → 期待する例外）
      * @param differences     違いを足す一覧
+     * @return 比べたブロック
      * @throws IllegalArgumentException 2 つの側の取得元パスが同じ場合
      */
-    static void compareSheet(String excelDir, String resource, Side left, Side right,
-                             Map<String, Class<? extends Throwable>> exceptionBlocks, List<String> differences) {
+    static Set<Block> compareSheet(String excelDir, String resource, Side left, Side right,
+                                   Map<Block, Failure> exceptionBlocks, List<String> differences) {
         requireDifferentDirs(left, right);
         List<Header> headers = Header.scan(excelDir, resource);
         SheetDbInfo dbInfo = new SheetDbInfo(excelDir, resource, headers);
         BasicTestDataParser leftParser = left.parser.apply(dbInfo);
         BasicTestDataParser rightParser = right.parser.apply(dbInfo);
         compareExistence(leftParser, left, rightParser, right, resource, true, differences);
-        Set<String> queries = new LinkedHashSet<>();
+        Set<Block> blocks = new LinkedHashSet<>();
         for (Header header : headers) {
             Query query = new Query(header);
-            if (!queries.add(query.toString())) {
+            if (!blocks.add(query.block)) {
                 continue;
             }
             String fromLeft = query.read(leftParser, left.dir, resource);
             String fromRight = query.read(rightParser, right.dir, resource);
-            Class<? extends Throwable> expectedCause = exceptionBlocks.get(query.toString());
+            Failure expected = exceptionBlocks.get(query.block);
             boolean same = fromLeft.equals(fromRight);
-            boolean asRegistered = expectedCause == null
+            boolean asRegistered = expected == null
                     ? !fromLeft.startsWith(Query.EXCEPTION)
-                    : fromLeft.endsWith(" caused by " + expectedCause.getName());
+                    : expected.matches(query.failure(leftParser, left.dir, resource))
+                            && expected.matches(query.failure(rightParser, right.dir, resource));
             if (!same || !asRegistered) {
-                differences.add(resource + " " + query + results(left, fromLeft, right, fromRight));
+                String registered = expected == null ? "" : "（登録した例外: " + expected + "）";
+                differences.add(resource + " " + query.block + registered + results(left, fromLeft, right, fromRight));
             }
         }
+        return blocks;
+    }
+
+    /**
+     * 元の Excel のブックにある 1 シートの、すべてのブロックを 1 つのパーサで読み、例外になったものの根本の原因を返す。
+     * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
+     *
+     * @param excelDir 元の Excel のブックのディレクトリ（読むブロックの一覧と {@link DbInfo} を作るのに使う）
+     * @param resource リソース名
+     * @param side     読む側
+     * @return 例外になったブロックの、根本の原因（ブロックの順）
+     */
+    static List<Throwable> failures(String excelDir, String resource, Side side) {
+        List<Header> headers = Header.scan(excelDir, resource);
+        BasicTestDataParser parser = side.parser.apply(new SheetDbInfo(excelDir, resource, headers));
+        Set<Block> blocks = new LinkedHashSet<>();
+        List<Throwable> failures = new ArrayList<>();
+        for (Header header : headers) {
+            Query query = new Query(header);
+            if (!blocks.add(query.block)) {
+                continue;
+            }
+            Throwable failure = query.failure(parser, side.dir, resource);
+            if (failure != null) {
+                failures.add(failure);
+            }
+        }
+        return failures;
     }
 
     /**
@@ -494,7 +623,7 @@ final class ParserComparison {
      *
      * <p>
      * 同期応答メッセージ送信の電文は、本体と同じ API で問い合わせる。グループ ID のあるものは、リクエスト単体テスト
-     * （{@code RequestTestingSendSyncSupport}）と同じく {@code getSendSyncMessage} で、グループ ID のないものは、
+     * （{@code RequestTestingSendSyncSupport}）と同じく {@code getSendSyncMessage} で、グループ ID の無いものは、
      * 取引単体テスト（{@code SendSyncSupport}）と同じく {@code getMessageWithoutCache} でリクエスト ID を指定して問い合わせる。
      * </p>
      */
@@ -503,14 +632,8 @@ final class ParserComparison {
         /** 例外になった場合の戻り値の先頭 */
         static final String EXCEPTION = "exception ";
 
-        /** 問い合わせに使うデータタイプ */
-        private final DataType type;
-
-        /** グループ ID（括弧を付けない値。指定なしは空文字） */
-        private final String groupId;
-
-        /** 識別子（{@code LIST_MAP} と電文だけが使う。ほかは空文字） */
-        private final String id;
+        /** 問い合わせるブロック */
+        private final Block block;
 
         /**
          * 見出しから問い合わせを作る。
@@ -518,18 +641,19 @@ final class ParserComparison {
          * @param header 見出し
          */
         Query(Header header) {
-            this.type = queryType(header.type);
-            this.groupId = type == DataType.LIST_MAP || type == DataType.MESSAGE ? "" : header.groupId;
-            this.id = type == DataType.LIST_MAP || type == DataType.MESSAGE || isSendSyncWithoutGroup(type, groupId)
+            DataType type = queryType(header.type);
+            String groupId = type == DataType.LIST_MAP || type == DataType.MESSAGE ? "" : header.groupId;
+            String id = type == DataType.LIST_MAP || type == DataType.MESSAGE || isSendSyncWithoutGroup(type, groupId)
                     ? header.id : "";
+            this.block = new Block(type, groupId, id);
         }
 
         /**
-         * グループ ID のない、同期応答メッセージ送信の電文か（取引単体テストの電文か）を判定する。
+         * グループ ID の無い、同期応答メッセージ送信の電文か（取引単体テストの電文か）を判定する。
          *
          * @param type    問い合わせに使うデータタイプ
          * @param groupId グループ ID
-         * @return グループ ID のない同期応答メッセージ送信の電文の場合は {@code true}
+         * @return グループ ID の無い同期応答メッセージ送信の電文の場合は {@code true}
          */
         private static boolean isSendSyncWithoutGroup(DataType type, String groupId) {
             switch (type) {
@@ -583,6 +707,23 @@ final class ParserComparison {
         }
 
         /**
+         * パーサに問い合わせ、例外になった場合はその根本の原因を返す。
+         *
+         * @param parser   パーサ
+         * @param dir      取得元パス（Excel のブックのあるディレクトリ、または YAML のあるディレクトリ）
+         * @param resource リソース名
+         * @return 根本の原因（例外にならなかった場合は {@code null}）
+         */
+        Throwable failure(BasicTestDataParser parser, String dir, String resource) {
+            try {
+                fetch(parser, dir, resource);
+                return null;
+            } catch (RuntimeException e) {
+                return rootCause(e);
+            }
+        }
+
+        /**
          * パーサの公開 API を呼ぶ。
          *
          * @param parser   パーサ
@@ -591,6 +732,9 @@ final class ParserComparison {
          * @return パーサの戻り値
          */
         private Object fetch(BasicTestDataParser parser, String dir, String resource) {
+            DataType type = block.type;
+            String groupId = block.groupId;
+            String id = block.id;
             String[] group = groupId.isEmpty() ? new String[0] : new String[] {groupId};
             switch (type) {
                 case SETUP_TABLE_DATA:
@@ -627,7 +771,7 @@ final class ParserComparison {
          */
         @SuppressWarnings("unchecked")
         private String dump(Object result) {
-            switch (type) {
+            switch (block.type) {
                 case SETUP_TABLE_DATA:
                 case EXPECTED_TABLE_DATA:
                     return tables((List<TableData>) result);
@@ -651,11 +795,6 @@ final class ParserComparison {
                     }
                     return messages(pools);
             }
-        }
-
-        @Override
-        public String toString() {
-            return type + " groupId=[" + groupId + "] id=[" + id + "]";
         }
     }
 

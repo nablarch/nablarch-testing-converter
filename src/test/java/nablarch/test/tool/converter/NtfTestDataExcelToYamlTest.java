@@ -1,7 +1,6 @@
 package nablarch.test.tool.converter;
 
 import static org.hamcrest.CoreMatchers.hasItem;
-import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.junit.Assert.assertThat;
@@ -12,6 +11,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,6 +31,9 @@ import org.junit.runners.Parameterized.Parameters;
 import nablarch.core.repository.SystemRepository;
 import nablarch.test.core.reader.BasicTestDataParser;
 import nablarch.test.core.reader.YamlTestDataParser;
+import nablarch.test.tool.converter.NtfTestData.ExceptionBlock;
+import nablarch.test.tool.converter.NtfTestData.UnconvertibleSheet;
+import nablarch.test.tool.converter.ParserComparison.Block;
 import nablarch.test.tool.converter.ParserComparison.Side;
 import nablarch.test.tool.converter.xls.XlsFormatReader;
 
@@ -48,8 +53,9 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  * </p>
  *
  * <p>
- * 変換ツールが読めないシート（{@link NtfTestData#unconvertibleSheets}）は比べない。変換するときに除き、読めないことだけを
- * 確かめる。ブックに無いシート名で存在の判定を確かめる処理（{@link ParserComparison#compareMissingSheet}）は、
+ * 変換ツールが読めないシート（{@link NtfTestData#unconvertibleSheets}）は比べない。変換するときに除き、変換ツールで
+ * 読むと登録した例外になることと、Excel 用のパーサでも登録した例外になるブロックがあることを確かめる。
+ * ブックに無いシート名で存在の判定を確かめる処理（{@link ParserComparison#compareMissingSheet}）は、
  * 変換したシートが 1 つも無いブックでは行わない。YAML の入れ物ディレクトリができず、YAML 用のパーサの
  * {@code isResourceExisting} が {@code false} になるためである。
  * </p>
@@ -103,7 +109,11 @@ public class NtfTestDataExcelToYamlTest {
         Path book = Paths.get(NtfTestData.DIR, bookPath);
         String fileName = book.getFileName().toString();
         String bookName = fileName.substring(0, fileName.lastIndexOf('.'));
-        Map<String, Class<? extends Throwable>> unconvertible = NtfTestData.unconvertibleSheets(bookPath);
+        Map<String, UnconvertibleSheet> unconvertible = new LinkedHashMap<>();
+        for (UnconvertibleSheet sheet : NtfTestData.unconvertibleSheets(bookPath)) {
+            unconvertible.put(sheet.sheet, sheet);
+        }
+        List<ExceptionBlock> exceptionBlocks = NtfTestData.exceptionBlocks(bookPath);
         Path yamlDir = convert(book, unconvertible.keySet());
 
         // When / Then
@@ -114,23 +124,44 @@ public class NtfTestDataExcelToYamlTest {
         List<String> differences = new ArrayList<>();
         List<String> sheets = NtfTestData.sheetNames(book);
         assertThat("ブックに無いシート名として使う名前のシートがある", sheets, not(hasItem(ParserComparison.MISSING_SHEET)));
+        assertThat("変換ツールが読めないシートとして登録したが、ブックに無いシート",
+                missing(unconvertible.keySet(), sheets), is(Collections.<String>emptyList()));
         boolean converted = false;
+        Map<String, Set<Block>> comparedBlocks = new HashMap<>();
         for (String sheet : sheets) {
             String resource = bookName + "/" + sheet;
             if (unconvertible.containsKey(sheet)) {
-                assertUnconvertible(excelDir, resource, unconvertible.get(sheet));
+                assertUnconvertible(excelDir, resource, unconvertible.get(sheet), excel);
                 continue;
             }
             converted = true;
-            ParserComparison.compareSheet(excelDir, resource, excel, yaml,
-                    NtfTestData.exceptionBlocks(bookPath, resource), differences);
+            comparedBlocks.put(resource, ParserComparison.compareSheet(excelDir, resource, excel, yaml,
+                    NtfTestData.ofSheet(exceptionBlocks, resource), differences));
         }
         if (converted) {
             ParserComparison.compareMissingSheet(bookName, excelDir, excel, yaml, differences);
         }
-        assertThat("パーサの戻り値が異なるか両方が例外になったブロックと、存在の判定が期待と違うシート:\n"
-                        + String.join("\n", differences),
+        for (ExceptionBlock block : exceptionBlocks) {
+            if (!comparedBlocks.getOrDefault(block.resource, Collections.<Block>emptySet()).contains(block.block)) {
+                differences.add("両方のパーサが例外になるブロックとして登録したが、比べなかったブロック: " + block);
+            }
+        }
+        assertThat("パーサの戻り値が異なるか両方が例外になったブロック、存在の判定が期待と違うシート、"
+                        + "比べなかったブロックの登録:\n" + String.join("\n", differences),
                 differences.size(), is(0));
+    }
+
+    /**
+     * 登録したシートのうち、ブックに無いものを返す。
+     *
+     * @param registered 登録したシート名
+     * @param sheets     ブックのシート名
+     * @return ブックに無いシート名
+     */
+    private static List<String> missing(Set<String> registered, List<String> sheets) {
+        List<String> missing = new ArrayList<>(registered);
+        missing.removeAll(sheets);
+        return missing;
     }
 
     /**
@@ -166,22 +197,33 @@ public class NtfTestDataExcelToYamlTest {
     }
 
     /**
-     * 変換ツールが読めないシートとして登録したシートが、登録した理由どおりに読めないことを確かめる。
+     * 変換ツールが読めないシートとして登録したシートが、変換ツールで読むと登録した例外になることと、Excel 用のパーサ
+     * でも登録した例外になるブロックがあることを確かめる。
      * 本体のテストデータを写し直して読めるようになったら、登録から外す必要がある。
      *
      * @param excelDir ブックのディレクトリ
      * @param resource リソース名
-     * @param cause    読めない原因の例外の型
+     * @param sheet    変換ツールが読めないシートの登録
+     * @param excel    Excel 用のパーサで読む側
      */
-    private static void assertUnconvertible(String excelDir, String resource, Class<? extends Throwable> cause) {
+    private static void assertUnconvertible(String excelDir, String resource, UnconvertibleSheet sheet, Side excel) {
         SystemRepository.clear();
         try {
             new XlsFormatReader().read(excelDir, resource);
             fail("変換ツールが読めないシートとして登録しているが、読めた: " + resource);
         } catch (RuntimeException e) {
-            assertThat("読めない原因: " + resource, ParserComparison.rootCause(e), instanceOf(cause));
+            Throwable cause = ParserComparison.rootCause(e);
+            assertThat("変換ツールで読んだときの根本の原因が、登録した例外に当たらない: " + resource + " " + cause
+                    + "（登録した例外: " + sheet.failure + "）", sheet.failure.matches(cause), is(true));
         } finally {
             ParserComparison.loadDefaultDirectives();
         }
+        List<Throwable> failures = ParserComparison.failures(excelDir, resource, excel);
+        boolean failsAsRegistered = false;
+        for (Throwable failure : failures) {
+            failsAsRegistered |= sheet.failure.matches(failure);
+        }
+        assertThat("Excel 用のパーサで読んで、登録した例外になるブロックが無い: " + resource + " " + failures
+                + "（登録した例外: " + sheet.failure + "）", failsAsRegistered, is(true));
     }
 }
