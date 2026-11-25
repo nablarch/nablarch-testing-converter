@@ -291,7 +291,7 @@ final class ParserComparison {
     /**
      * パーサに問い合わせた結果。戻り値を比べるための文字列と、例外になった場合はその根本の原因を持つ。
      */
-    private static final class Outcome {
+    static final class Outcome {
 
         /** 戻り値を比べるための文字列（例外になった場合は、例外の型と根本の原因の型） */
         private final String text;
@@ -313,7 +313,7 @@ final class ParserComparison {
          * @param failure 根本の原因（例外にならなかった場合は {@code null}）
          * @param absent  ブロックが無いことを表す結果か
          */
-        private Outcome(String text, Throwable failure, boolean absent) {
+        Outcome(String text, Throwable failure, boolean absent) {
             this.text = text;
             this.failure = failure;
             this.absent = absent;
@@ -333,9 +333,10 @@ final class ParserComparison {
          * 両方の側の結果が同じで、例外にならず、空（ブロックが無いことを表す戻り値）でもないこと
          * （登録の無いブロックに期待すること）。
          */
-        private static final Expectation SAME = new Expectation() {
+        static final Expectation SAME = new Expectation() {
             @Override
             boolean holds(Outcome left, Outcome right) {
+                // 2 つ目の側の例外は、文字列の一致で除く（例外の文字列は "exception " で始まり、戻り値と一致しない）。
                 return left.failure == null && !left.absent && !right.absent && left.text.equals(right.text);
             }
 
@@ -381,7 +382,8 @@ final class ParserComparison {
         }
 
         /**
-         * 一方の側（left）だけが、{@code failure} に当たる例外になり、もう一方の側（right）にはブロックが無いこと。
+         * 一方の側（left。1 つ目の側）だけが、{@code failure} に当たる例外になり、もう一方の側（right。2 つ目の側）
+         * にはブロックが無いこと。
          *
          * @param failure 一方の側に期待する例外
          * @return 期待
@@ -741,7 +743,7 @@ final class ParserComparison {
      * 繰り返す。本体に無い文字種と負の文字数は、本体と同じ例外にする（文字種は本体の生成器で確かめる）。
      * </p>
      */
-    private static final class FixedCharacterGenerator implements CharacterGenerator {
+    static final class FixedCharacterGenerator implements CharacterGenerator {
 
         /** 文字種 → 繰り返す文字（本体の文字集合に含まれる文字） */
         private static final Map<String, String> CHARACTERS;
