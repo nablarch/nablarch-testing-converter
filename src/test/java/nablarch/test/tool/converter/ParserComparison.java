@@ -87,9 +87,10 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  *
  * <p>
  * 両方のパーサが例外になったブロックは、一致とはみなさず、違いとして足す。中身を比べられていないためである。
- * 本体も例外にする異常系のテストデータのブロックだけは、呼ぶ側が登録を渡し（{@link NtfTestData#ofSheet}）、
- * 両方のパーサが同じ型の例外（外側の例外と根本の原因の型が同じ）になり、どちらのパーサの例外も、登録した例外
- * （{@link Failure}）に当たることを確かめる。
+ * 本体も例外にする異常系のテストデータのブロックだけは、呼ぶ側が期待（{@link Expectation}）を登録して渡し
+ * （{@link NtfTestData#ofSheet}）、その期待どおりかを確かめる。期待には、両方の側が同じ型の例外になり、
+ * どちらの例外も登録した例外（{@link Failure}）に当たるものと、一方の側だけが、登録した例外に当たる例外になり、
+ * もう一方の側にはブロックが無いものがある。
  * 比べたブロックを返すので、呼ぶ側は、比べなかったブロックの登録を見つけられる。
  * </p>
  */
@@ -227,6 +228,140 @@ final class ParserComparison {
     }
 
     /**
+     * パーサに問い合わせた結果。戻り値を比べるための文字列と、例外になった場合はその根本の原因を持つ。
+     */
+    private static final class Outcome {
+
+        /** 戻り値を比べるための文字列（例外になった場合は、例外の型と根本の原因の型） */
+        private final String text;
+
+        /** 根本の原因（例外にならなかった場合は {@code null}） */
+        private final Throwable failure;
+
+        /**
+         * ブロックが無いことを表す結果か。例外にならず、戻り値が {@code null}、空のリスト、{@code null} だけのリストの
+         * いずれかの場合に {@code true}。行が 0 件の {@code LIST_MAP} も空のリストになるため、ブロックが無い場合と
+         * 区別できない。
+         */
+        private final boolean absent;
+
+        /**
+         * コンストラクタ。
+         *
+         * @param text    戻り値を比べるための文字列
+         * @param failure 根本の原因（例外にならなかった場合は {@code null}）
+         * @param absent  ブロックが無いことを表す結果か
+         */
+        private Outcome(String text, Throwable failure, boolean absent) {
+            this.text = text;
+            this.failure = failure;
+            this.absent = absent;
+        }
+    }
+
+    /**
+     * 1 つのブロックについて、2 つの側の結果に期待すること。
+     */
+    abstract static class Expectation {
+
+        /** 作り方を、このクラスの定数とファクトリに限る。 */
+        private Expectation() {
+        }
+
+        /** 両方の側の結果が同じで、例外にならないこと（登録の無いブロックに期待すること）。 */
+        private static final Expectation SAME = new Expectation() {
+            @Override
+            boolean holds(Outcome left, Outcome right) {
+                return left.failure == null && left.text.equals(right.text);
+            }
+
+            @Override
+            public String toString() {
+                return "両方の側の結果が同じで、例外にならない";
+            }
+        };
+
+        /**
+         * 両方の側が同じ型の例外（外側の例外と根本の原因の型が同じ）になり、どちらの例外も {@code failure} に
+         * 当たること。
+         *
+         * @param failure 期待する例外
+         * @return 期待
+         */
+        static Expectation bothFail(Failure failure) {
+            return new Expectation() {
+                @Override
+                boolean holds(Outcome left, Outcome right) {
+                    return left.text.equals(right.text) && failure.matches(left.failure)
+                            && failure.matches(right.failure);
+                }
+
+                @Override
+                public String toString() {
+                    return "両方の側が例外になり、どちらも登録した例外（" + failure + "）に当たる";
+                }
+            };
+        }
+
+        /**
+         * 一方の側（left）だけが、{@code failure} に当たる例外になり、もう一方の側（right）にはブロックが無いこと。
+         *
+         * @param failure 一方の側に期待する例外
+         * @return 期待
+         */
+        static Expectation onlyLeftFails(Failure failure) {
+            return new Expectation() {
+                @Override
+                boolean holds(Outcome left, Outcome right) {
+                    return failure.matches(left.failure) && right.absent;
+                }
+
+                @Override
+                public String toString() {
+                    return "一方の側（1 つ目の側）だけが、登録した例外（" + failure + "）に当たる例外になり、"
+                            + "もう一方の側にはブロックが無い";
+                }
+            };
+        }
+
+        /**
+         * 2 つの側の結果が、期待どおりかを判定する。
+         *
+         * @param left  一方の側の結果
+         * @param right もう一方の側の結果
+         * @return 期待どおりの場合は {@code true}
+         */
+        abstract boolean holds(Outcome left, Outcome right);
+    }
+
+    /**
+     * セルが、ブロックの見出し（「データタイプ[グループ ID]=識別子」）かを判定する。本体のパーサと同じ規則で読む。
+     *
+     * @param cell     行の先頭のセル（{@code null} 可）
+     * @param resource リソース名（データタイプ名で始まるのに見出しの形で読めない場合の、失敗のメッセージに使う）
+     * @return 見出しの場合は {@code true}
+     */
+    static boolean isHeader(String cell, String resource) {
+        return Header.parse(cell, resource) != null;
+    }
+
+    /**
+     * ブロックの見出し（「データタイプ[グループ ID]=識別子」）から、比べるブロックを作る。
+     *
+     * @param headerCell 見出しのセル
+     * @return ブロック
+     * @throws IllegalArgumentException 見出しとして読めない場合
+     * @throws AssertionError データタイプ名で始まるのに、見出しの形で読めない場合
+     */
+    static Block blockOf(String headerCell) {
+        Header header = Header.parse(headerCell, "(登録)");
+        if (header == null) {
+            throw new IllegalArgumentException("見出しとして読めない: " + headerCell);
+        }
+        return new Query(header).block;
+    }
+
+    /**
      * 元の Excel のブックにある 1 シートを 2 つのパーサで読み、ブロックごとの戻り値と存在の判定を比べる。
      * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
      *
@@ -234,13 +369,14 @@ final class ParserComparison {
      * @param resource        リソース名
      * @param left            比べる側の一方
      * @param right           比べる側のもう一方
-     * @param exceptionBlocks このシートの、両方のパーサが例外になるブロックの登録（ブロック → 期待する例外）
+     * @param registered      このシートの、ブロックの登録（ブロック → 期待）。登録の無いブロックは、両方の側の結果が
+     *                        同じで、例外にならないことを期待する
      * @param differences     違いを足す一覧
      * @return 比べたブロック
      * @throws IllegalArgumentException 2 つの側の取得元パスが同じ場合
      */
     static Set<Block> compareSheet(String excelDir, String resource, Side left, Side right,
-                                   Map<Block, Failure> exceptionBlocks, List<String> differences) {
+                                   Map<Block, Expectation> registered, List<String> differences) {
         requireDifferentDirs(left, right);
         List<Header> headers = Header.scan(excelDir, resource);
         SheetDbInfo dbInfo = new SheetDbInfo(excelDir, resource, headers);
@@ -253,17 +389,13 @@ final class ParserComparison {
             if (!blocks.add(query.block)) {
                 continue;
             }
-            String fromLeft = query.read(leftParser, left.dir, resource);
-            String fromRight = query.read(rightParser, right.dir, resource);
-            Failure expected = exceptionBlocks.get(query.block);
-            boolean same = fromLeft.equals(fromRight);
-            boolean asRegistered = expected == null
-                    ? !fromLeft.startsWith(Query.EXCEPTION)
-                    : expected.matches(query.failure(leftParser, left.dir, resource))
-                            && expected.matches(query.failure(rightParser, right.dir, resource));
-            if (!same || !asRegistered) {
-                String registered = expected == null ? "" : "（登録した例外: " + expected + "）";
-                differences.add(resource + " " + query.block + registered + results(left, fromLeft, right, fromRight));
+            Outcome fromLeft = query.read(leftParser, left.dir, resource);
+            Outcome fromRight = query.read(rightParser, right.dir, resource);
+            Expectation expected = registered.getOrDefault(query.block, Expectation.SAME);
+            if (!expected.holds(fromLeft, fromRight)) {
+                String note = expected == Expectation.SAME ? "" : "（登録した期待: " + expected + "）";
+                differences.add(resource + " " + query.block + note
+                        + results(left, fromLeft.text, right, fromRight.text));
             }
         }
         return blocks;
@@ -288,7 +420,7 @@ final class ParserComparison {
             if (!blocks.add(query.block)) {
                 continue;
             }
-            Throwable failure = query.failure(parser, side.dir, resource);
+            Throwable failure = query.read(parser, side.dir, resource).failure;
             if (failure != null) {
                 failures.add(failure);
             }
@@ -630,7 +762,7 @@ final class ParserComparison {
     private static final class Query {
 
         /** 例外になった場合の戻り値の先頭 */
-        static final String EXCEPTION = "exception ";
+        private static final String EXCEPTION = "exception ";
 
         /** 問い合わせるブロック */
         private final Block block;
@@ -687,40 +819,48 @@ final class ParserComparison {
         }
 
         /**
-         * パーサに問い合わせ、戻り値を比べるための文字列にする。
-         * パーサが例外になった場合は、例外の型と原因の型を文字列にする（メッセージはファイルのパスなど、形式によって
-         * 異なる情報を含むため比べない）。戻り値を文字列にする処理の例外は、受け止めずにテストの失敗にする。
+         * パーサに問い合わせ、結果を返す。
+         * パーサが例外になった場合は、例外の型と根本の原因の型を文字列にする（メッセージはファイルのパスなど、形式に
+         * よって異なる情報を含むため、文字列には入れない）。戻り値を文字列にする処理の例外は、受け止めずにテストの
+         * 失敗にする。
          *
          * @param parser   パーサ
          * @param dir      取得元パス（Excel のブックのあるディレクトリ、または YAML のあるディレクトリ）
          * @param resource リソース名
-         * @return 戻り値を表す文字列
+         * @return 結果
          */
-        String read(BasicTestDataParser parser, String dir, String resource) {
+        Outcome read(BasicTestDataParser parser, String dir, String resource) {
             Object result;
             try {
                 result = fetch(parser, dir, resource);
             } catch (RuntimeException e) {
-                return EXCEPTION + e.getClass().getName() + " caused by " + rootCause(e).getClass().getName();
+                Throwable rootCause = rootCause(e);
+                return new Outcome(EXCEPTION + e.getClass().getName() + " caused by " + rootCause.getClass().getName(),
+                        rootCause, false);
             }
-            return dump(result);
+            return new Outcome(dump(result), null, isAbsent(result));
         }
 
         /**
-         * パーサに問い合わせ、例外になった場合はその根本の原因を返す。
+         * パーサの戻り値が、ブロックが無いことを表すか（{@code null}、空のリスト、{@code null} だけのリスト）を
+         * 判定する。
          *
-         * @param parser   パーサ
-         * @param dir      取得元パス（Excel のブックのあるディレクトリ、または YAML のあるディレクトリ）
-         * @param resource リソース名
-         * @return 根本の原因（例外にならなかった場合は {@code null}）
+         * @param result パーサの戻り値
+         * @return ブロックが無いことを表す場合は {@code true}
          */
-        Throwable failure(BasicTestDataParser parser, String dir, String resource) {
-            try {
-                fetch(parser, dir, resource);
-                return null;
-            } catch (RuntimeException e) {
-                return rootCause(e);
+        private static boolean isAbsent(Object result) {
+            if (result == null) {
+                return true;
             }
+            if (!(result instanceof List)) {
+                return false;
+            }
+            for (Object element : (List<?>) result) {
+                if (element != null) {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /**

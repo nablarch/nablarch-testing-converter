@@ -21,7 +21,7 @@ import org.junit.Test;
 public class NtfTestDataRegistrationTest {
 
     /**
-     * Given: 変換ツールが読めないシートと、両方のパーサが例外になるブロックの登録。
+     * Given: {@link NtfTestData} の登録（変換ツールが読めないシートと、期待を登録したブロック）。
      * When : 登録のあるブックを、写しにあるブックと比べる。
      * Then : 登録のあるブックは、どれも写しにある。
      *
