@@ -1,7 +1,9 @@
 package nablarch.test.tool.converter;
 
+import static org.hamcrest.CoreMatchers.hasItem;
 import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.not;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
 
@@ -71,6 +73,15 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  * </p>
  *
  * <p>
+ * あわせて、存在の判定（{@code isResourceExisting}・{@code isDataSectionExisting}）を、両方のパーサで確かめる。
+ * Excel と YAML を互いに比べるのではなく、それぞれを期待する値と比べる。変換したシートでは、2 つの判定がどちらも
+ * {@code true} になることを確かめる。ブックに無いシート名（{@value #MISSING_SHEET}）でも 1 回確かめ、
+ * {@code isDataSectionExisting} だけが {@code false} になることを確かめる。
+ * 無いシート名での確認は、変換したシートが 1 つも無いブックでは行わない。YAML の入れ物ディレクトリができず、
+ * YAML 用のパーサの {@code isResourceExisting} が {@code false} になるためである。
+ * </p>
+ *
+ * <p>
  * 比べるブロックの一覧は、変換ツールを通さずに作る。シートの各行の先頭のセルを、本体と同じく
  * 「データタイプ[グループ ID]=識別子」の形で読む（{@link Header}）。変換ツールがブロックを読み落としても、
  * 比べるブロックからは落ちないようにするためである。
@@ -112,6 +123,9 @@ public class NtfTestDataExcelToYamlTest {
 
     /** 本体のテストデータの写しを置いたディレクトリ（カレントディレクトリからの相対パス）。 */
     static final String NTF_TEST_DATA = "src/test/resources/nablarch/test/tool/converter/ntf-testdata";
+
+    /** 存在の判定を比べるときに使う、ブックに無いシート名。 */
+    private static final String MISSING_SHEET = "存在しないシート";
 
     /**
      * 変換ツールが読めないシート（ブックの、{@value #NTF_TEST_DATA} からの相対パス → シート名 → 読めない原因の例外の型）。
@@ -216,7 +230,7 @@ public class NtfTestDataExcelToYamlTest {
     /**
      * Given: 本体のテストデータの写しの 1 ブック。
      * When : YAML へ変換し、変換前の Excel と変換後の YAML を、それぞれのパーサで読む。
-     * Then : シートのすべてのブロックで、パーサの戻り値が同じになる。
+     * Then : シートのすべてのブロックで、パーサの戻り値が同じになる。存在の判定は、期待する値になる。
      *
      * @throws Exception 予期しない例外
      */
@@ -234,16 +248,21 @@ public class NtfTestDataExcelToYamlTest {
         loadDefaultDirectives();
         String excelDir = book.getParent().toAbsolutePath().toString();
         List<String> differences = new ArrayList<>();
-        for (String sheet : sheetNames(book)) {
+        List<String> sheets = sheetNames(book);
+        assertThat("ブックに無いシート名として使う名前のシートがある", sheets, not(hasItem(MISSING_SHEET)));
+        boolean converted = false;
+        for (String sheet : sheets) {
             String resource = bookName + "/" + sheet;
             if (unconvertible.containsKey(sheet)) {
                 assertUnconvertible(excelDir, resource, unconvertible.get(sheet));
                 continue;
             }
+            converted = true;
             List<Header> headers = Header.scan(excelDir, resource);
             SheetDbInfo dbInfo = new SheetDbInfo(excelDir, resource, headers);
             BasicTestDataParser excelParser = excelParser(dbInfo);
             BasicTestDataParser yamlParser = yamlParser(dbInfo);
+            compareExistence(excelParser, excelDir, yamlParser, yamlDir.toString(), resource, true, differences);
             Set<String> queries = new LinkedHashSet<>();
             for (Header header : headers) {
                 Query query = new Query(header);
@@ -262,7 +281,14 @@ public class NtfTestDataExcelToYamlTest {
                 }
             }
         }
-        assertThat("パーサの戻り値が異なるか、両方が例外になったブロック:\n" + String.join("\n", differences),
+        if (converted) {
+            String missing = bookName + "/" + MISSING_SHEET;
+            SheetDbInfo noTables = new SheetDbInfo(excelDir, missing, Collections.<Header>emptyList());
+            compareExistence(excelParser(noTables), excelDir, yamlParser(noTables), yamlDir.toString(), missing, false,
+                    differences);
+        }
+        assertThat("パーサの戻り値が異なるか両方が例外になったブロックと、存在の判定が期待と違うシート:\n"
+                        + String.join("\n", differences),
                 differences.size(), is(0));
     }
 
@@ -330,6 +356,46 @@ public class NtfTestDataExcelToYamlTest {
         } finally {
             loadDefaultDirectives();
         }
+    }
+
+    /**
+     * 存在の判定（{@code isResourceExisting}・{@code isDataSectionExisting}）を、Excel 用と YAML 用のパーサで確かめる。
+     * どちらかのパーサの判定が期待する値と違えば、違いとして足す。
+     * なお、Excel 用のパーサの {@code isResourceExisting} は、前に判定したブックを覚えていて、同じブックなら
+     * ファイルを見ずに {@code true} を返す（本体の {@code PoiXlsReader}）。違いを見つけるのに効くのは、主に YAML 用の
+     * パーサの判定である。
+     *
+     * @param excelParser Excel 用のパーサ
+     * @param excelDir    ブックのディレクトリ
+     * @param yamlParser  YAML 用のパーサ
+     * @param yamlDir     変換先のディレクトリ
+     * @param resource    リソース名
+     * @param sheetExists シートがブックにあるか
+     * @param differences 違いを足す一覧
+     */
+    private static void compareExistence(BasicTestDataParser excelParser, String excelDir,
+                                         BasicTestDataParser yamlParser, String yamlDir,
+                                         String resource, boolean sheetExists, List<String> differences) {
+        String expected = existence(true, sheetExists);
+        String fromExcel = existence(excelParser.isResourceExisting(excelDir, resource),
+                excelParser.isDataSectionExisting(excelDir, resource));
+        String fromYaml = existence(yamlParser.isResourceExisting(yamlDir, resource),
+                yamlParser.isDataSectionExisting(yamlDir, resource));
+        if (!fromExcel.equals(expected) || !fromYaml.equals(expected)) {
+            differences.add(resource + " 存在の判定（期待する値: " + expected + "）\n  Excel: " + fromExcel
+                    + "\n  YAML : " + fromYaml);
+        }
+    }
+
+    /**
+     * 存在の判定の結果を、比べるための文字列にする。
+     *
+     * @param resourceExisting    {@code isResourceExisting} の結果
+     * @param dataSectionExisting {@code isDataSectionExisting} の結果
+     * @return 比べるための文字列
+     */
+    private static String existence(boolean resourceExisting, boolean dataSectionExisting) {
+        return "isResourceExisting=" + resourceExisting + " isDataSectionExisting=" + dataSectionExisting;
     }
 
     /**
