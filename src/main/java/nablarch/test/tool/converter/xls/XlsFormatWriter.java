@@ -242,9 +242,10 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
         l.add(RowKind.META, Arrays.asList(marker(block)));
         appendKeyValueRows(l, block.getDirectives());
         appendKeyValueRows(l, block.getFwHeaderFields());
-        boolean sendSync = XlsDataTypeUtil.isSendSyncType(block.getDataType());
-        // 本文は固定長（長さ行を持つ）。送信系はデータ行の列 0 に no（連番）を置く。
-        appendRecords(l, block.getRecords(), true, sendSync, block.getIdentifier());
+        // 本文は固定長（長さ行を持つ）。電文のデータ行の列 0 には、種類によらず no（連番）を書く。
+        // 本体の電文のパーサは、記法を解釈した後のセルがすべて空の行を読み飛ばす。値がすべて空（空文字や null の
+        // 記法を含む）のデータ行は、解釈すると空になるので、列 0 の no で残す。
+        appendRecords(l, block.getRecords(), true, true, block.getIdentifier());
         return l;
     }
 
@@ -258,12 +259,12 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param l          版面
      * @param records    レコードレイアウト群
      * @param fixed      固定長（長さ行を持つ）なら真
-     * @param sendSync   送信系（データ行の列 0 に no を置く）なら真
+     * @param numbered   データ行の列 0 に no（連番）を置くなら真。電文で真にする
      * @param identifier 識別子（診断メッセージ用）
      * @throws IllegalStateException 2 レコード目以降のレコード種別が空の場合
      */
     private void appendRecords(BlockLayout l, List<RecordLayout> records,
-                               boolean fixed, boolean sendSync, String identifier) {
+                               boolean fixed, boolean numbered, String identifier) {
         for (int i = 0; i < records.size(); i++) {
             RecordLayout record = records.get(i);
             String recordType = record.getRecordType();
@@ -273,7 +274,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
                                 + "（列 0 が空だと本体パーサが直前レコードのデータ行と誤読します）。"
                                 + " identifier=[" + identifier + "] レコード番号=" + i);
             }
-            appendRecord(l, record, fixed, sendSync);
+            appendRecord(l, record, fixed, numbered);
         }
     }
 
@@ -283,9 +284,9 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param l        版面
      * @param record   レコードレイアウト
      * @param fixed    固定長（長さ行を持つ）なら真
-     * @param sendSync 送信系（データ行の列 0 に no を置く）なら真
+     * @param numbered データ行の列 0 に no（連番）を置くなら真。電文で真にする
      */
-    private void appendRecord(BlockLayout l, RecordLayout record, boolean fixed, boolean sendSync) {
+    private void appendRecord(BlockLayout l, RecordLayout record, boolean fixed, boolean numbered) {
         List<FieldDef> fields = record.getFields();
 
         List<String> nameRow = new ArrayList<>();
@@ -314,12 +315,13 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
         int seq = 1;
         for (List<String> values : record.getRows()) {
             List<String> valueCells = literals(values);
-            // 空セルだけの行は本体が捨てるため、先頭フィールドへ空文字記法を書く。
+            // 空セルだけの行は本体が捨てるため、先頭フィールドへ空文字記法を書く（ファイル向け。ファイルの列 0 は
+            // 空なので、これで行を残す。電文は列 0 の no で行が残るが、同じ書き方にそろえる）。
             if (!valueCells.isEmpty() && isAllBlank(valueCells)) {
                 valueCells.set(0, EMPTY_STRING_NOTATION);
             }
             List<String> dataRow = new ArrayList<>(valueCells.size() + 1);
-            dataRow.add(sendSync ? String.valueOf(seq++) : "");
+            dataRow.add(numbered ? String.valueOf(seq++) : "");
             dataRow.addAll(valueCells);
             l.add(RowKind.DATA, dataRow);
         }

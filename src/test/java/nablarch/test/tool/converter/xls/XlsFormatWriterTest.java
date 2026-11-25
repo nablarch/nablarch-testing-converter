@@ -17,7 +17,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import nablarch.test.core.file.FixedLengthFile;
 import nablarch.test.core.reader.DataType;
+import nablarch.test.core.reader.FrameworkOracle;
+import nablarch.test.tool.converter.FrameworkReadDump;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -481,7 +484,7 @@ public class XlsFormatWriterTest {
     /**
      * Given: FW 制御ヘッダ＋本文を持つ MESSAGE。
      * When : build。
-     * Then : 識別行 → FW ヘッダ行 → 名前行 → 型行 → 長さ行 → データ行。データ行の列 0 は空。
+     * Then : 識別行 → FW ヘッダ行 → 名前行 → 型行 → 長さ行 → データ行。データ行の列 0 は no（連番）。
      */
     @Test
     public void writesMessageBlock() {
@@ -501,15 +504,62 @@ public class XlsFormatWriterTest {
         assertThat(line(sheet, 2), is(Arrays.asList("data", "body1", "body2")));
         assertThat(line(sheet, 3), is(Arrays.asList("", "半角英字", "半角英字")));
         assertThat(line(sheet, 4), is(Arrays.asList("", "10", "5")));
-        // データ行の列 0 は空（本体は列 0 空をデータ行と判定する）
-        assertThat(line(sheet, 5), is(Arrays.asList("", "${b}", "xyz")));
+        // データ行の列 0 は no（連番。本体の電文のパーサは列 0 を読まない）
+        assertThat(line(sheet, 5), is(Arrays.asList("1", "${b}", "xyz")));
+    }
+
+    /**
+     * Given: 値がすべて空のデータ行を 1 件持つ MESSAGE。
+     * When : 実 {@code .xlsx} へ書き出し、本体の Excel 用のパーサで読む。
+     * Then : データ行は 1 件のまま読まれる（列 0 の no が無いと、本体の電文のパーサは、記法を解釈して末尾の空のセルを
+     *        除いた行が空なので読み飛ばし、0 件になる）。
+     */
+    @Test
+    public void messageRowWithOnlyEmptyValuesIsReadByFramework() {
+        // Given
+        RecordLayout record = new RecordLayout("data",
+                Collections.singletonList(new FieldDef("code", "半角", "5")),
+                Collections.singletonList(row("")));
+        MessageDataBlock message = new MessageDataBlock(DataType.MESSAGE, "", "msg1",
+                map("text-encoding", "UTF-8"), map(), Collections.singletonList(record));
+        String dir = folder.getRoot().getAbsolutePath();
+
+        // When
+        new XlsFormatWriter().write(container("book", "sheet", message), dir);
+        List<FixedLengthFile> bodies = FrameworkOracle.messageBodies(dir, "book/sheet", "msg1");
+
+        // Then
+        assertThat(FrameworkReadDump.files(bodies), is("msg1 [[code]] [[]]\n"));
+    }
+
+    /**
+     * Given: 値がすべて null のデータ行を 1 件持つ MESSAGE。
+     * When : 実 {@code .xlsx} へ書き出し、本体の Excel 用のパーサで読む。
+     * Then : データ行は 1 件のまま読まれる（null の記法も解釈すると空になり、列 0 の no が無いと読み飛ばされる）。
+     */
+    @Test
+    public void messageRowWithOnlyNullValuesIsReadByFramework() {
+        // Given
+        RecordLayout record = new RecordLayout("data",
+                Collections.singletonList(new FieldDef("code", "半角", "5")),
+                Collections.singletonList(row((String) null)));
+        MessageDataBlock message = new MessageDataBlock(DataType.MESSAGE, "", "msg1",
+                map("text-encoding", "UTF-8"), map(), Collections.singletonList(record));
+        String dir = folder.getRoot().getAbsolutePath();
+
+        // When
+        new XlsFormatWriter().write(container("book", "sheet", message), dir);
+        List<FixedLengthFile> bodies = FrameworkOracle.messageBodies(dir, "book/sheet", "msg1");
+
+        // Then
+        assertThat(FrameworkReadDump.files(bodies), is("msg1 [[code]] [[]]\n"));
     }
 
     /**
      * Given: 送信系（EXPECTED_REQUEST_HEADER_MESSAGES・no 列）。
      * When : build。
      * Then : 本テストの入力が FW 制御ヘッダを持たない（空 Map）ため識別行の次は名前行になる。
-     *        データ行の列 0 は送信系のため no（連番）になる。
+     *        データ行の列 0 は no（連番）になる（電文は種類によらず連番を書く）。
      */
     @Test
     public void writesSendSyncMessageWithSequenceNo() {
@@ -924,7 +974,7 @@ public class XlsFormatWriterTest {
     /**
      * Given: 送信系 4 種すべて。
      * When : build。
-     * Then : いずれもデータ行の列 0 に no（連番）が付く（送信系判定が全種別で成立）。
+     * Then : いずれもデータ行の列 0 に no（連番）が付く。
      */
     @Test
     public void writesSequenceNoForAllSendSyncTypes() {
@@ -1221,6 +1271,28 @@ public class XlsFormatWriterTest {
         RecordLayout rec = actual.getRecords().get(0);
         assertThat(rec.getFields().get(0).getName(), is("body1"));
         assertThat(rec.getRows().get(0), is(Arrays.asList("${b}", "xyz")));
+    }
+
+    /**
+     * Given: 値がすべて空のデータ行を 1 件持つ MESSAGE。
+     * When : 往復（中間モデル → 実 {@code .xlsx} → 中間モデル）。
+     * Then : データ行は 1 件のまま、値も空文字のまま戻る。
+     */
+    @Test
+    public void roundTripsMessageRowWithOnlyEmptyValues() {
+        // Given
+        RecordLayout record = new RecordLayout("data",
+                Collections.singletonList(new FieldDef("code", "半角", "5")),
+                Collections.singletonList(row("")));
+        MessageDataBlock message = new MessageDataBlock(DataType.MESSAGE, "", "msg1",
+                map("text-encoding", "UTF-8"), map(), Collections.singletonList(record));
+
+        // When
+        TestDataBlock read = roundTrip("rt_msg_empty", "s", message).getSections().get(0).getBlocks().get(0);
+
+        // Then
+        assertThat(((MessageDataBlock) read).getRecords().get(0).getRows(),
+                is(Collections.singletonList(Arrays.asList(""))));
     }
 
     /**

@@ -339,7 +339,7 @@ public class XlsFormatWriterModelTest {
      * When : 実 {@code .xlsx} へ書き出し、POI で開き直す。
      * Then : 識別セルが {@code EXPECTED_REQUEST_BODY_MESSAGES[case1]=RM21AA0104_01}。
      *        <b>本テストの入力が FW 制御ヘッダを持たない（空 Map）ため</b>次は名前行になる。
-     *        データ行の列 0 は送信系のため連番になる。
+     *        データ行の列 0 は連番になる（電文は種類によらず連番を書く）。
      *
      * <p>担保する観点: データタイプ {@code EXPECTED_REQUEST_BODY_MESSAGES}。</p>
      */
@@ -360,7 +360,7 @@ public class XlsFormatWriterModelTest {
      * When : 実 {@code .xlsx} へ書き出し、POI で開き直す。
      * Then : 識別セルが {@code RESPONSE_HEADER_MESSAGES[case1]=RM21AA0104_01}。
      *        <b>本テストの入力が FW 制御ヘッダを持たない（空 Map）ため</b>次は名前行になる。
-     *        データ行の列 0 は送信系のため連番になる。
+     *        データ行の列 0 は連番になる（電文は種類によらず連番を書く）。
      *
      * <p>担保する観点: データタイプ {@code RESPONSE_HEADER_MESSAGES}。</p>
      */
@@ -381,7 +381,7 @@ public class XlsFormatWriterModelTest {
      * When : 実 {@code .xlsx} へ書き出し、POI で開き直す。
      * Then : 識別セルが {@code RESPONSE_BODY_MESSAGES[case1]=RM21AA0104_01}。
      *        <b>本テストの入力が FW 制御ヘッダを持たない（空 Map）ため</b>次は名前行になる。
-     *        データ行の列 0 は送信系のため連番になる。
+     *        データ行の列 0 は連番になる（電文は種類によらず連番を書く）。
      *
      * <p>担保する観点: データタイプ {@code RESPONSE_BODY_MESSAGES}。</p>
      */
@@ -423,7 +423,7 @@ public class XlsFormatWriterModelTest {
                 line(sheet, 1), is(Arrays.asList("no", "requestId", "resendFlag")));
         assertThat(line(sheet, 2), is(Arrays.asList("", "半角", "半角")));
         assertThat(line(sheet, 3), is(Arrays.asList("", "20", "1")));
-        assertThat("送信系なのでデータ行の列 0 は連番", line(sheet, 4), is(Arrays.asList("1", "RM21AA0104_01", "0")));
+        assertThat("電文なのでデータ行の列 0 は連番", line(sheet, 4), is(Arrays.asList("1", "RM21AA0104_01", "0")));
         assertThat(line(sheet, 5), is(Arrays.asList("2", "RM21AA0104_02", "1")));
     }
 
@@ -554,7 +554,7 @@ public class XlsFormatWriterModelTest {
         assertThat(line(sheet, 4), is(Arrays.asList("data", "body1")));
         assertThat(line(sheet, 5), is(Arrays.asList("", "半角英字")));
         assertThat(line(sheet, 6), is(Arrays.asList("", "10")));
-        assertThat(line(sheet, 7), is(Arrays.asList("", "hello")));
+        assertThat(line(sheet, 7), is(Arrays.asList("1", "hello")));
     }
 
     /**
