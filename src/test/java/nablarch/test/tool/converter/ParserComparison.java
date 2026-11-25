@@ -35,6 +35,10 @@ import nablarch.test.core.reader.PoiXlsReader;
 import nablarch.test.core.reader.YamlTestDataParser;
 import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.core.reader.yaml.YamlSection;
+import nablarch.test.core.util.generator.BasicJapaneseCharacterGenerator;
+import nablarch.test.core.util.generator.CharacterGenerator;
+import nablarch.test.core.util.interpreter.BasicJapaneseCharacterInterpreter;
+import nablarch.test.core.util.interpreter.CompositeInterpreter;
 import nablarch.test.core.util.interpreter.DateTimeInterpreter;
 import nablarch.test.core.util.interpreter.LineSeparatorInterpreter;
 import nablarch.test.core.util.interpreter.NullInterpreter;
@@ -77,10 +81,21 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * <p>
  * パーサの設定は、利用者が使う設定（nablarch-testing-default-configuration の {@code test-data-interpreter.xml} と、
  * 解説書の YAML 形式の設定）に合わせる。
- * Excel 用のパーサには {@code null} 記法・引用符記法・日時の記法・改行記法を解釈するインタープリタを、
- * YAML 用のパーサには日時の記法を解釈するインタープリタだけを渡す。日時の記法は、システム日時を固定して解釈する。
- * 乱数を作る記法（{@code ${半角数字,5}} など）を解釈するインタープリタは、両方に渡さない。値が毎回変わり、
- * 比べられないためである。{@code ${binaryFile:相対パス}} を解決するインタープリタは、どちらのパーサも自分で先頭に追加する。
+ * Excel 用のパーサには {@code null} 記法・引用符記法・日時の記法・改行記法・文字列を作る記法を解釈する
+ * インタープリタを、YAML 用のパーサには日時の記法・文字列を作る記法を解釈するインタープリタを渡す。日時の記法は、
+ * システム日時を固定して解釈する。文字列を作る記法（{@code ${半角数字,5}} など）は、本体では乱数で文字を選び、
+ * 値が毎回変わる。そこで、文字種ごとに決まった 1 文字を繰り返すテスト用の生成器（{@link FixedCharacterGenerator}）で
+ * 解釈する。ただし、両方の側が同じ決まった値に解釈するので、変換ツールが記法を実際の値（{@code 00000} など）に
+ * 変えて書いても、一致してしまう。そうした変換を見つけるため、文字列を作る記法を解釈しないパーサ
+ * （{@link #excelParserKeepingCharacterNotation}・{@link #yamlParserKeepingCharacterNotation}）も用意する。
+ * 呼ぶ側は、文字列を作る記法を解釈する組（{@link #excelParser(DbInfo)}・{@link #yamlParser(DbInfo)}）と、解釈しない
+ * 組の両方で比べる。
+ * {@code ${binaryFile:相対パス}} を解決するインタープリタは、どのパーサも自分で先頭に追加する。
+ * </p>
+ *
+ * <p>
+ * 日時の記法（{@code ${systemTime}} など）は、本体のテストデータの写しには書かれていないので、全件比較では
+ * 確かめられない。日時の記法の変換は、ほかのテスト（{@code SpecialNotationRoundTripTest} など）で確かめる。
  * </p>
  *
  * <p>
@@ -145,6 +160,12 @@ final class ParserComparison {
 
     /**
      * 比べる側。どのパーサで、どこから読むか。
+     *
+     * <p>
+     * Excel 用のパーサは、同じブックの同じブロックを 2 回読むと、データベースのカラムで補完したテーブルが重複して
+     * 返ることがある（取得元パスとリソース名をキーに溜めた読み込み結果に、補完した結果が残るため）。
+     * 比べる処理は、1 つの側で 1 つのブロックを 1 回だけ読む。
+     * </p>
      */
     static final class Side {
 
@@ -697,32 +718,150 @@ final class ParserComparison {
     }
 
     /**
-     * Excel 用のパーサを、{@code test-data-interpreter.xml} の設定（乱数を作る記法を除く）と同じ形で組み立てる。
+     * 文字列を作る記法（{@code ${文字種,文字数}}）を、文字列の中に書かれたものも含めて解釈するインタープリタを、
+     * {@code test-data-interpreter.xml} の {@code compositeInterpreter} と同じ形で作る。文字は
+     * {@link FixedCharacterGenerator} で生成する。
+     *
+     * @return インタープリタ
+     */
+    private static CompositeInterpreter compositeInterpreter() {
+        BasicJapaneseCharacterInterpreter characters = new BasicJapaneseCharacterInterpreter();
+        characters.setCharacterGenerator(new FixedCharacterGenerator());
+        CompositeInterpreter interpreter = new CompositeInterpreter();
+        interpreter.setInterpreters(Collections.<TestDataInterpreter>singletonList(characters));
+        return interpreter;
+    }
+
+    /**
+     * 文字種ごとに決まった 1 文字を、文字数だけ繰り返すテスト用の生成器。
+     *
+     * <p>
+     * 本体の生成器（{@link BasicJapaneseCharacterGenerator}）は、文字種の文字集合から乱数で文字を選ぶため、値が毎回
+     * 変わり、2 つのパーサの戻り値を比べられない。代わりに、文字種ごとに、本体の文字集合に含まれる文字を 1 つ決めて
+     * 繰り返す。本体に無い文字種と負の文字数は、本体と同じ例外にする（文字種は本体の生成器で確かめる）。
+     * </p>
+     */
+    private static final class FixedCharacterGenerator implements CharacterGenerator {
+
+        /** 文字種 → 繰り返す文字（本体の文字集合に含まれる文字） */
+        private static final Map<String, String> CHARACTERS;
+
+        static {
+            Map<String, String> characters = new HashMap<>();
+            characters.put("半角英字", "A");
+            characters.put("半角数字", "0");
+            characters.put("半角記号", "!");
+            characters.put("半角カナ", "ｱ");
+            characters.put("全角英字", "Ａ");
+            characters.put("全角数字", "０");
+            characters.put("全角ひらがな", "あ");
+            characters.put("全角カタカナ", "ア");
+            characters.put("全角漢字", "亜");
+            characters.put("全角記号その他", "、");
+            characters.put("中国語", "你");
+            characters.put("サロゲートペア", "\uD867\uDE3D");
+            characters.put("改行", "\n");
+            characters.put("外字", "㈱");
+            CHARACTERS = Collections.unmodifiableMap(characters);
+        }
+
+        /** 文字種を確かめるための本体の生成器 */
+        private final CharacterGenerator ntf = new BasicJapaneseCharacterGenerator();
+
+        @Override
+        public String generate(String type, int length) {
+            // 本体に無い文字種は、本体の生成器で、本体と同じ例外にする（文字数が 0 なので、文字種だけを確かめる）。
+            ntf.generate(type, 0);
+            // 負の文字数は、本体と同じ例外にする（インタープリタからは来ないが、CharacterGenerator の契約に合わせる）。
+            if (length < 0) {
+                throw new IllegalArgumentException("argument must not be negative.");
+            }
+            String character = CHARACTERS.get(type);
+            if (character == null) {
+                throw new IllegalStateException("本体にある文字種なのに、繰り返す文字を決めていない: " + type);
+            }
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < length; i++) {
+                result.append(character);
+            }
+            return result.toString();
+        }
+    }
+
+    /**
+     * Excel 用のパーサを、{@code test-data-interpreter.xml} の設定と同じ形で組み立てる（日時の記法と文字列を作る
+     * 記法は、値が決まるように解釈する）。
      *
      * @param dbInfo データベースの情報
      * @return パーサ
      */
     static BasicTestDataParser excelParser(DbInfo dbInfo) {
+        return excelParser(dbInfo, Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer(),
+                dateTimeInterpreter(), new LineSeparatorInterpreter(), compositeInterpreter()));
+    }
+
+    /**
+     * Excel 用のパーサを、文字列を作る記法を解釈しない形で組み立てる（{@link #excelParser(DbInfo)} から、文字列を
+     * 作る記法のインタープリタを除いたもの）。
+     *
+     * @param dbInfo データベースの情報
+     * @return パーサ
+     */
+    static BasicTestDataParser excelParserKeepingCharacterNotation(DbInfo dbInfo) {
+        return excelParser(dbInfo, Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer(),
+                dateTimeInterpreter(), new LineSeparatorInterpreter()));
+    }
+
+    /**
+     * Excel 用のパーサを組み立てる。
+     *
+     * @param dbInfo       データベースの情報
+     * @param interpreters インタープリタ
+     * @return パーサ
+     */
+    private static BasicTestDataParser excelParser(DbInfo dbInfo, List<TestDataInterpreter> interpreters) {
         BasicTestDataParser parser = new BasicTestDataParser();
         parser.setTestDataReader(new PoiXlsReader());
         parser.setDbInfo(dbInfo);
         parser.setDefaultValues(new BasicDefaultValues());
-        parser.setInterpreters(Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer(),
-                dateTimeInterpreter(), new LineSeparatorInterpreter()));
+        parser.setInterpreters(interpreters);
         return parser;
     }
 
     /**
-     * YAML 用のパーサを、解説書の YAML 形式の設定（乱数を作る記法を除く）と同じ形で組み立てる。
+     * YAML 用のパーサを、解説書の YAML 形式の設定と同じ形で組み立てる（日時の記法と文字列を作る記法は、値が
+     * 決まるように解釈する）。
      *
      * @param dbInfo データベースの情報
      * @return パーサ
      */
     static BasicTestDataParser yamlParser(DbInfo dbInfo) {
+        return yamlParser(dbInfo, Arrays.<TestDataInterpreter>asList(dateTimeInterpreter(), compositeInterpreter()));
+    }
+
+    /**
+     * YAML 用のパーサを、文字列を作る記法を解釈しない形で組み立てる（{@link #yamlParser(DbInfo)} から、文字列を作る
+     * 記法のインタープリタを除いたもの）。
+     *
+     * @param dbInfo データベースの情報
+     * @return パーサ
+     */
+    static BasicTestDataParser yamlParserKeepingCharacterNotation(DbInfo dbInfo) {
+        return yamlParser(dbInfo, Collections.<TestDataInterpreter>singletonList(dateTimeInterpreter()));
+    }
+
+    /**
+     * YAML 用のパーサを組み立てる。
+     *
+     * @param dbInfo       データベースの情報
+     * @param interpreters インタープリタ
+     * @return パーサ
+     */
+    private static BasicTestDataParser yamlParser(DbInfo dbInfo, List<TestDataInterpreter> interpreters) {
         YamlTestDataParser parser = new YamlTestDataParser();
         parser.setDbInfo(dbInfo);
         parser.setDefaultValues(new BasicDefaultValues());
-        parser.setInterpreters(Collections.<TestDataInterpreter>singletonList(dateTimeInterpreter()));
+        parser.setInterpreters(interpreters);
         return parser;
     }
 

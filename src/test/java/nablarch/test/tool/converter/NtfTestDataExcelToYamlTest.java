@@ -46,6 +46,9 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  * 本体のテストデータの写し（{@link NtfTestData}）のブックごとに、1 つのテストを実行する。
  * 変換前の Excel を Excel 用のパーサ（{@link BasicTestDataParser}）で、変換後の YAML を YAML 用のパーサ
  * （{@link YamlTestDataParser}）で読み、シートごとに比べる。比べ方は {@link ParserComparison} にある。
+ * 比べるパーサの組は、文字列を作る記法を解釈する組と、解釈しない組の 2 つである。記法と関係の無い違いは、
+ * 両方の組で出るので、同じブロックの違いが 2 件出ることがある。期待を登録したブロック（{@link NtfTestData#blocks}）の
+ * 期待は、両方の組で成り立つ必要がある。
  * </p>
  *
  * <p>
@@ -136,6 +139,14 @@ public class NtfTestDataExcelToYamlTest {
         String excelDir = book.getParent().toAbsolutePath().toString();
         Side excel = new Side("Excel", ParserComparison::excelParser, excelDir);
         Side yaml = new Side("YAML", ParserComparison::yamlParser, yamlDir.toString());
+        // 本体の Excel 用のパーサは、取得元パスとリソース名をキーに読み込み結果を溜めるので、解釈しない組の
+        // Excel の側は、別のディレクトリに写したブックから読む（同じパスから読むと、解釈する組の結果が返る）。
+        Path excelKeepingNotationDir = folder.newFolder("excel-keeping-notation").toPath().toAbsolutePath();
+        copyBookDirectory(book, excelKeepingNotationDir);
+        Side excelKeepingNotation = new Side("Excel（文字列を作る記法を解釈しない）",
+                ParserComparison::excelParserKeepingCharacterNotation, excelKeepingNotationDir.toString());
+        Side yamlKeepingNotation = new Side("YAML（文字列を作る記法を解釈しない）",
+                ParserComparison::yamlParserKeepingCharacterNotation, yamlDir.toString());
         List<String> differences = new ArrayList<>();
         List<String> sheets = NtfTestData.sheetNames(book);
         assertThat("ブックに無いシート名として使う名前のシートがある", sheets, not(hasItem(ParserComparison.MISSING_SHEET)));
@@ -157,6 +168,10 @@ public class NtfTestDataExcelToYamlTest {
             }
             comparedBlocks.put(resource, ParserComparison.compareSheet(excelDir, resource, excel, yaml,
                     NtfTestData.ofSheet(blocks, resource), differences));
+            // 記法を実際の値に変えて書く変換を見つけるため、解釈しない組でも比べる（比べるブロックは解釈する組と
+            // 同じなので、戻り値は使わない）。
+            ParserComparison.compareSheet(excelDir, resource, excelKeepingNotation, yamlKeepingNotation,
+                    NtfTestData.ofSheet(blocks, resource), differences);
             compareBlockLists(resource, copyDir, yamlDir, differences);
         }
         if (converted) {
@@ -210,6 +225,28 @@ public class NtfTestDataExcelToYamlTest {
     }
 
     /**
+     * ブックのあるディレクトリの直下のファイル（ブックと、{@code ${binaryFile:相対パス}} の参照先を含む）を、
+     * すべて別のディレクトリに写す。
+     *
+     * <p>
+     * 参照先には、Excel のブックもある（例: {@code ${binaryFile:BasicTestDataParserTest.xls}}）ので、ファイルの種類で
+     * 絞らずに、すべて写す。サブディレクトリのファイルは写さない（本体のテストデータの写しには、サブディレクトリの
+     * ファイルを参照するデータが無い）。
+     * </p>
+     *
+     * @param book ブック
+     * @param to   写す先のディレクトリ
+     * @throws IOException 入出力エラー
+     */
+    private static void copyBookDirectory(Path book, Path to) throws IOException {
+        try (Stream<Path> siblings = Files.list(book.getParent())) {
+            for (Path sibling : siblings.filter(Files::isRegularFile).collect(Collectors.toList())) {
+                Files.copy(sibling, to.resolve(sibling.getFileName()));
+            }
+        }
+    }
+
+    /**
      * ブックを YAML へ変換する。変換は、Maven プラグインと同じく、システムリポジトリに何も置かずに行う。
      *
      * <p>
@@ -237,11 +274,7 @@ public class NtfTestDataExcelToYamlTest {
                 .inputPath(in).outputPath(out)
                 .excludeSheets(new ArrayList<>(unconvertible))
                 .build());
-        try (Stream<Path> siblings = Files.list(book.getParent())) {
-            for (Path sibling : siblings.filter(Files::isRegularFile).collect(Collectors.toList())) {
-                Files.copy(sibling, out.resolve(sibling.getFileName()));
-            }
-        }
+        copyBookDirectory(book, out);
         return out.toAbsolutePath();
     }
 
