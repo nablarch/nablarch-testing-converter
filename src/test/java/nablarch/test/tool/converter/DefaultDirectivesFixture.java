@@ -10,7 +10,7 @@ import nablarch.core.repository.SystemRepository;
  * システムリポジトリに既定のディレクティブを置き、元に戻すテスト用の補助クラス。
  *
  * <p>
- * 本体（nablarch-testing）のテストの設定（{@code src/test/resources/unit-test.xml}）と同じ 3 つの登録名
+ * 本体のテストの設定（nablarch-testing の {@code src/test/resources/unit-test.xml}）と同じ 3 つの登録名
  * （{@code defaultDirectives}・{@code fixedLengthDirectives}・{@code variableLengthDirectives}）で置く。
  * 値はテスト用に変えている。
  * なお、{@code defaultDirectives} は、リーダが読むあいだ仮の文字コードだけに置き換わる
