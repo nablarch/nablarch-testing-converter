@@ -111,7 +111,8 @@ public class TestDataBlockTest {
     @Test
     public void 識別子がnullのデータブロックは生成できない() {
         // Given: 識別子は記法上の必須要素である（データタイプ=識別子の値）。
-        //        本体スキーマも $defs.table_data の required に table を含み、type: string としている
+        //        nablarch-testing-yaml のスキーマも $defs.table_data の required に table を含み、
+        //        type: string としている
         // When
         try {
             new TableDataBlock(DataType.SETUP_TABLE_DATA, "", null,
@@ -138,7 +139,7 @@ public class TestDataBlockTest {
     @Test
     public void テーブル系でないデータ種別のテーブルブロックは生成できない() {
         // Given: データタイプと、そのブロックが取りうる記述の形は 1:1 に対応する
-        //        （記法のデータタイプ ⇔ トップレベルキー対応表。本体スキーマも
+        //        （記法のデータタイプ ⇔ トップレベルキー対応表。nablarch-testing-yaml のスキーマも
         //        table_data ／ file_data ／ message_data を別の $defs として定義し、
         //        いずれも additionalProperties: false としている）
         // When

@@ -211,7 +211,8 @@ public class YamlFormatWriterScalarTest {
 
     /**
      * Given: {@link #writesNonStringLookingKeysAsDoubleQuotedScalars} と同じ {@code LIST_MAP}。
-     * When : {@code write} → 実 {@link YamlFormatReader} と、本体の YAML の読み込みで読み戻す。
+     * When : {@code write} → 実 {@link YamlFormatReader} と、{@code nablarch-testing-yaml} の YAML の読み込みで
+     *        読み戻す。
      * Then : どちらでも元のキーと値に戻る。
      *
      * <p>
@@ -236,7 +237,7 @@ public class YamlFormatWriterScalarTest {
         for (int i = 0; i < NON_STRING_LOOKING_KEYS.size(); i++) {
             expected.put(NON_STRING_LOOKING_KEYS.get(i), block.getRows().get(0).get(i));
         }
-        assertThat("本体", YamlFrameworkOracle.listMap(base, "td", "lm"),
+        assertThat("nablarch-testing-yaml", YamlFrameworkOracle.listMap(base, "td", "lm"),
                 is(Collections.singletonList(expected)));
     }
 
@@ -291,8 +292,9 @@ public class YamlFormatWriterScalarTest {
      *
      * <p>
      * 担保する観点: {@code "true"}（往復）。読み取り側は {@code YamlFormatReaderScalarTest#readsQuotedTrueAsString}。
-     * 引用符を落とすと本体スキーマが {@code rows} の値を {@code ["string","null"]} に限るため
-     * 読み戻しがスキーマ違反で止まる（{@code YamlFormatReaderScalarTest} のクラス Javadoc）。
+     * 引用符を落とすと、{@code nablarch-testing-yaml} のスキーマが
+     * {@code rows} の値を {@code ["string","null"]} に限るため、読み戻しがスキーマ違反で止まる
+     * （{@code YamlFormatReaderScalarTest} のクラス Javadoc）。
      * すなわちここで確かめているのは「全値クォート方針が往復を成立させている」ことである。
      * </p>
      */

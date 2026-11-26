@@ -187,7 +187,7 @@ public class SpecialNotationRoundTripTest {
         }
     }
 
-    // ------------------------------------------------------------------ 正解の読み手（フレームワーク本体）
+    // ------------------------------------------------------------------ 正解の読み手（テスティングフレームワーク）
 
     /*
      * 往復の正解は変換ツールのリーダではなく、テスティングフレームワークが読んだ値である。
@@ -198,7 +198,7 @@ public class SpecialNotationRoundTripTest {
      */
 
     /**
-     * 1 つの形式を本体に読ませる読み手。
+     * 1 つの形式をテスティングフレームワークに読ませる読み手。
      *
      * <p>
      * {@code values} は値（テーブル・{@code LIST_MAP} は全体、ファイル・電文はパス・フィールド名・値）を、
@@ -244,7 +244,7 @@ public class SpecialNotationRoundTripTest {
         /**
          * ファイル・電文の読み手を作る。
          *
-         * @param read 本体に読ませる関数
+         * @param read テスティングフレームワークに読ませる関数
          * @return 読み手
          */
         static Oracle ofFiles(Function<Path, List<? extends DataFile>> read) {
@@ -516,7 +516,8 @@ public class SpecialNotationRoundTripTest {
         String fromYaml = readYaml(dir(5));
         assertThat("YAML 記法の解釈後の値", fromYaml, is(expected));
         if (compareConverterRead) {
-            assertThat("変換ツールの YAML 読みが本体と一致する", converterValue(dir(5), false), is(fromYaml));
+            assertThat("変換ツールの YAML 読みが nablarch-testing-yaml と一致する", converterValue(dir(5), false),
+                    is(fromYaml));
         }
         new YamlFormatWriter().write(rewrap(new YamlFormatReader().read(dir(5).toAbsolutePath().toString(), SHEET)),
                 dir(6).toString());
@@ -1028,7 +1029,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 記載例を 4 経路で往復させ、いずれも本体が読んだ値が往復前と等しいことを確かめる。
+     * 記載例を 4 経路で往復させ、いずれもテスティングフレームワークが読んだ値が往復前と等しいことを確かめる。
      *
      * <p>
      * 呼び出す前に、Excel 形式の記載例を {@link #dir(int) dir(1)} へ、YAML 形式の記載例を
@@ -1061,10 +1062,11 @@ public class SpecialNotationRoundTripTest {
         // 2 つの記載例が同じ意味を表していること
         assertThat("Excel 形式の例と YAML 形式の例が同じ値を表す", fromXls, is(fromYaml));
 
-        // 変換ツールが読んだ値が、フレームワークが読んだ値と一致すること（正解は本体である）
+        // 変換ツールが読んだ値が、フレームワークが読んだ値と一致すること（正解はテスティングフレームワークである）
         if (compareConverterRead) {
             assertThat("変換ツールの Excel 読みが本体と一致する", converterReadXls(dir(1)), is(fromXls));
-            assertThat("変換ツールの YAML 読みが本体と一致する", converterReadYaml(dir(5)), is(fromYaml));
+            assertThat("変換ツールの YAML 読みが nablarch-testing-yaml と一致する", converterReadYaml(dir(5)),
+                    is(fromYaml));
         }
 
         String fullFromXls = xlsOracle.full(dir(1));

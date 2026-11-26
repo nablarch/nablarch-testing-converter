@@ -34,7 +34,7 @@ import nablarch.test.tool.converter.yaml.YamlFormatReader;
  * する。
  * <ul>
  *   <li>変換ツールで読み、中間モデルを比べる（{@link #roundTripYamlIsReadAsOriginalByConverter}）。</li>
- *   <li>本体の YAML 用のパーサで読み、ブロックごとに公開 API の戻り値を比べる
+ *   <li>{@code nablarch-testing-yaml} の YAML 用のパーサで読み、ブロックごとに公開 API の戻り値を比べる
  *       （{@link #roundTripYamlIsReadAsOriginalByFramework}）。</li>
  * </ul>
  *
@@ -48,8 +48,8 @@ import nablarch.test.tool.converter.yaml.YamlFormatReader;
  * <p>
  * 変換ツールで読む比べ方では、中間モデルを {@link ModelDump#yamlSectionAcrossExcel} で、YAML 形式と Excel 形式の
  * 書き方の違い（ブロックの並び）をそろえてから比べる。変換ツールで読み書きした結果どうしを比べるので、読み込みと
- * 書き出しが同じ間違いをした場合は、この比べ方では見逃す。本体の YAML 用のパーサで読む比べ方は、その間違いを
- * 見つけるためにある。
+ * 書き出しが同じ間違いをした場合は、この比べ方では見逃す。{@code nablarch-testing-yaml} の YAML 用のパーサで読む
+ * 比べ方は、その間違いを見つけるためにある。
  * </p>
  *
  * <p>
@@ -138,7 +138,8 @@ public class GuideSampleYamlRoundTripTest {
 
     /**
      * Given: サンプルの YAML の写しの、1 つのディレクトリ。
-     * When : YAML→Excel→YAML と往復させ、元の YAML と往復した YAML を、それぞれ本体の YAML 用のパーサで読む。
+     * When : YAML→Excel→YAML と往復させ、元の YAML と往復した YAML を、それぞれ {@code nablarch-testing-yaml} の
+     *        YAML 用のパーサで読む。
      * Then : 往復した YAML のファイル名は、元の YAML のファイル名と同じである。すべてのファイルのすべてのブロックで、
      *        パーサの戻り値が同じになり、例外にならず、空でもない。存在の判定は、期待する値になる。元の YAML、
      *        途中の Excel、往復した YAML のブロックの一覧が同じになる。
@@ -151,8 +152,8 @@ public class GuideSampleYamlRoundTripTest {
         RoundTrip roundTrip = roundTrip();
 
         // When / Then
-        // 本体の YAML 用のパーサは、記法を解釈する前の値を溜める（Excel 用のパーサと違い、解釈した結果は溜めない）
-        // ので、記法を解釈する組と解釈しない組は、同じディレクトリから読んでよい。
+        // nablarch-testing-yaml の YAML 用のパーサは、記法を解釈する前の値を溜める（Excel 用のパーサと違い、解釈した
+        // 結果は溜めない）ので、記法を解釈する組と解釈しない組は、同じディレクトリから読んでよい。
         ParserComparison.loadDefaultDirectives();
         String excelDir = roundTrip.excel.toString();
         String originalDir = roundTrip.original.toString();

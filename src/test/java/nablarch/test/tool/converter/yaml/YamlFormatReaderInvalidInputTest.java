@@ -92,8 +92,9 @@ import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
  *
  * <p>
  * <b>本クラスのアサーションは、記法に反する YAML、または記法に定めの無い書き方の YAML を読んだときの動作である。</b>
- * 変換ツールは YAML を本体と同じ部品（{@code nablarch-testing-yaml} のローダとビルダ、本体の器）で読むため、
- * いずれも本体と同じ結果になる。変換ツールが独自に決めた動作ではない。
+ * 変換ツールは YAML を、テスティングフレームワークが YAML 形式を読むのと同じ部品（{@code nablarch-testing-yaml} の
+ * ローダとビルダ、nablarch-testing の器）で読むため、いずれもテスティングフレームワークと同じ結果になる。
+ * 変換ツールが独自に決めた動作ではない。
  * 区切り文字ディレクティブの値と、空マッピング {@code {}} の行の読み飛ばし
  * （{@link #skipsEmptyObjectRowAndKeepsFollowingRowInTable} ／
  * {@link #skipsEmptyObjectRowAndKeepsFollowingRowInListMap}）は、記法どおりの仕様を書いている。
@@ -405,10 +406,11 @@ public class YamlFormatReaderInvalidInputTest {
     // ==================================================================
     // スキーマが構造を縛っていない箇所を突いた入力
     //
-    // 以下はいずれも「本体スキーマが構造を縛っていない箇所」を突いた入力であり、
+    // 以下はいずれも「nablarch-testing-yaml のスキーマが構造を縛っていない箇所」を突いた入力であり、
     // スキーマ検証を通る（＝仕様内の）入力である。異常系の 5 ケースには属さない。
     // 区切り文字ディレクティブの値と空マッピング {} の行の読み飛ばしは、記法どおりの仕様を書いている。
-    // それ以外は本体と同じ結果になることを固定する。本ツールで変えない理由は各テストに記す。
+    // それ以外は nablarch-testing-yaml で読んだときと同じ結果になることを固定する。本ツールで変えない理由は
+    // 各テストに記す。
     // ==================================================================
 
     // ------------------------------------------------------------------ ローダの他の失敗経路（異常系の 5 ケース外）
@@ -624,7 +626,7 @@ public class YamlFormatReaderInvalidInputTest {
      *
      * <p>
      * <b>本クラスに置くのは、この入力が「マーカーの除外でカラムが 0 件になる」という
-     * 異常系の入り口に当たるためである。</b>本体の読みを正解にした担保と、
+     * 異常系の入り口に当たるためである。</b>{@code nablarch-testing-yaml} の読みを正解にした担保と、
      * 実データカラムを持つエントリでマーカーが落ちる非回帰は {@code YamlMarkerOnlyBlockTest} にある。
      * </p>
      */
@@ -654,7 +656,8 @@ public class YamlFormatReaderInvalidInputTest {
      * Then : <b>例外にならず</b>、フィールド数を超える値が黙って捨てられる。
      *
      * <p>
-     * <b>本テストは、本体と同じ結果になることを固定する（原因は本ツールの外にある）。</b>YAML 形式には記述時エラーの一覧が無く、
+     * <b>本テストは、{@code nablarch-testing-yaml} で読んだときと同じ結果になることを固定する
+     * （原因は本ツールの外にある）。</b>YAML 形式には記述時エラーの一覧が無く、
      * <b>読み込みでエラーにすることは定められていない</b>。フィールド数と要素数の一致に触れるのは
      * {@code YamlTestDataValidator} の検査だけであり、その検証は変換の処理経路に組み込まれておらず、
      * 変換の実行時に自動では呼び出されない。
@@ -924,12 +927,12 @@ public class YamlFormatReaderInvalidInputTest {
      * Then : {@link IllegalArgumentException} で止まり、メッセージにフィールド名が入る。
      *
      * <p>
-     * 本体は、電文のフィールドで長さを省略すると {@code "-"}（オンデマンド計算）として読む。
+     * {@code nablarch-testing-yaml} は、電文のフィールドで長さを省略すると {@code "-"}（オンデマンド計算）として読む。
      * 変換ツールのリーダは、省略した長さを {@code "-"} に補わず、原文のまま（{@code null}）中間モデルへ渡す。
      * 中間モデルは、長さの無いフィールド定義を受け付けない（記法は、名前・型・長さの 3 つをそろえて書くことを
      * 求めるため、長さを落とすと記法どおりに書き出せない）。
-     * 仮の文字コード（{@link nablarch.test.tool.converter.ProvisionalTextEncoding}）で本体が読めるようになっても、
-     * 長さを省略した電文は変換の対象外であることを固定する。
+     * 仮の文字コード（{@link nablarch.test.tool.converter.ProvisionalTextEncoding}）で {@code nablarch-testing-yaml} が
+     * 読めるようになっても、長さを省略した電文は変換の対象外であることを固定する。
      * </p>
      */
     @Test
@@ -1037,7 +1040,7 @@ public class YamlFormatReaderInvalidInputTest {
      *
      * <p>
      * 実際にタブへ変換されるのは<b>バックスラッシュと {@code t} の 2 文字</b>を渡した場合
-     * （YAML では {@code '\t'} などシングルクォート記法）である。本体スキーマ
+     * （YAML では {@code '\t'} などシングルクォート記法）である。{@code nablarch-testing-yaml} のスキーマ
      * {@code $defs.directives.properties.field-separator.description} も
      * 「タブは {@code field-separator: "\\t"} と記述する」と書いており、<b>この挙動と一致している</b>。
      * 実タブで書いた区切り文字は本体の {@code trim()} で失われるが、例外で止まるため値が黙って変わることはない。
@@ -1188,8 +1191,9 @@ public class YamlFormatReaderInvalidInputTest {
      * </p>
      *
      * <p>
-     * <b>本テストは、本体と同じ結果になることを固定する（原因は本ツールの外にある）。</b>記法はテーブル系の
-     * カラム名の大小の扱いにいっさい触れていない。converter に大文字化を止める権限も無いため、本ツールでは変えない。
+     * <b>本テストは、{@code nablarch-testing-yaml} で読んだときと同じ結果になることを固定する
+     * （原因は本ツールの外にある）。</b>記法はテーブル系のカラム名の大小の扱いにいっさい触れていない。
+     * converter に大文字化を止める権限も無いため、本ツールでは変えない。
      * 手で書いた YAML のこの誤りは、{@code YamlTestDataValidator} の V-COLCASE で見つける。
      * <b>記法に無い書き方について「あるべき姿」を主張するテストは置かない。</b>
      * </p>
@@ -1265,8 +1269,9 @@ public class YamlFormatReaderInvalidInputTest {
      * </p>
      *
      * <p>
-     * <b>スキーマ検証は通る。</b>本体スキーマ {@code $defs.field_def.properties.length} は可変長で
-     * {@code length} を禁じておらず（「可変長ファイルでは不要（省略可）」とだけ書く）、
+     * <b>スキーマ検証は通る。</b>{@code nablarch-testing-yaml} のスキーマの
+     * {@code $defs.field_def.properties.length} は、可変長で {@code length} を禁じておらず
+     * （「可変長ファイルでは不要（省略可）」とだけ書く）、
      * {@code YamlTestDataValidator} はそのスキーマをクラスパスから読むだけである。
      * <b>そのため、converter 側の中間モデルの生成時に {@code IllegalArgumentException} で落ちる。</b>
      * 本テストはその型とメッセージの両方を主張している。

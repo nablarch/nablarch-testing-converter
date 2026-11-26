@@ -73,7 +73,7 @@ public class FieldDefTest {
 
     @Test
     public void 名称が空文字のフィールド定義は生成できる() {
-        // Given: 本体スキーマ $defs.field_def.name には minLength が無いため name: "" は適合する。
+        // Given: nablarch-testing-yaml のスキーマ $defs.field_def.name には minLength が無いため name: "" は適合する。
         //        拒否するのは null だけであり、空文字は通す
         // When
         FieldDef sut = new FieldDef("", "半角英字", "10");

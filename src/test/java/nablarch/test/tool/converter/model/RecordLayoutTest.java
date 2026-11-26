@@ -37,7 +37,7 @@ public class RecordLayoutTest {
     /**
      * フィールドを 1 件も持たないレコードレイアウトは生成できない。
      * 記法はフィールド名称リストまたは
-     * データ型リストが未指定または空であるを記述時のエラーに挙げ、本体スキーマ
+     * データ型リストが未指定または空であるを記述時のエラーに挙げ、{@code nablarch-testing-yaml} のスキーマ
      * {@code $defs.record_fragment} は {@code fields} を必須かつ {@code minItems} ＝ 1 とする。
      *
      * <p>
@@ -107,11 +107,10 @@ public class RecordLayoutTest {
     @Test
     public void フィールド定義の件数より要素数が少ないデータ行は保持できる() {
         // Given: 記法は少ない側を正常と定め、不足したフィールドは "" として補完されると書く。
-        //        全フィールドを省略した行（YAML では rows: に空配列）も記法として明示的に案内している。
+        //        nablarch-testing-yaml のスキーマ $defs.record_fragment.rows も、要素数が fields の件数に
+        //        満たない場合、不足した末尾のフィールドは "" として扱われると書いている。
+        //        全フィールドを省略した行（YAML では rows の要素に空配列 []）も、記法とスキーマの両方が案内している。
         //        したがって不変条件は「行の要素数 ≦ fields の件数」であり、一致の強制ではない。
-        //        なお本体スキーマ $defs.record_fragment.rows は「件数が一致しない場合は NTF がエラーを出す」と
-        //        記法と正反対を書いている。明文どうしの矛盾であり、本ツールは記法の側に立っている
-        //        （スキーマ側に揃えることになった場合、このテストは失敗する）。
         List<FieldDef> fields = List.of(
                 new FieldDef("f1", "数値", "5"), new FieldDef("f2", "半角英字", "3"));
         List<List<String>> rows = List.of(Arrays.asList("1"), Arrays.<String>asList());

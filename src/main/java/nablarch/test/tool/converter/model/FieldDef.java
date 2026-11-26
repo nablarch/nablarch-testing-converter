@@ -45,14 +45,14 @@ public final class FieldDef {
             throw new IllegalArgumentException(
                     "フィールド名称を持たないフィールド定義は作れません"
                             + "（Excel 記法はフィールド名称・データ型のリストを必須としており、"
-                            + "YAML 本体スキーマ $defs.field_def の required は name を含みます）。"
+                            + "nablarch-testing-yaml のスキーマ $defs.field_def の required は name を含みます）。"
                             + " データ型=[" + type + "] フィールド長=[" + length + "]");
         }
         if (type == null) {
             throw new IllegalArgumentException(
                     "データ型を持たないフィールド定義は作れません"
                             + "（Excel 記法はフィールド名称・データ型のリストを必須としており、"
-                            + "YAML 本体スキーマ $defs.field_def の required は type を含みます）。"
+                            + "nablarch-testing-yaml のスキーマ $defs.field_def の required は type を含みます）。"
                             + " フィールド名=[" + name + "] フィールド長=[" + length + "]");
         }
         this.name = name;

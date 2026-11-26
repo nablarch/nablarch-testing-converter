@@ -33,7 +33,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>対象は「NTF が実行できるテストデータ」に限る。</b>本体スキーマ
+ * <b>対象は「NTF が実行できるテストデータ」に限る。</b>{@code nablarch-testing-yaml} のスキーマ
  * （yaml jar 内 {@code nablarch/test/ntf-testdata-yaml-schema.json}）は
  * <b>{@code rows} の値</b>（{@code $defs.table_data} ／ {@code $defs.list_map_data} の
  * {@code properties.rows.items.additionalProperties.type}、および
@@ -60,7 +60,8 @@ import org.junit.rules.TemporaryFolder;
  *
  * <p>
  * <b>本クラスのアサーションは、YAML のスカラーが中間モデルの値になる規則である。</b>変換ツールは
- * {@code nablarch-testing-yaml} のローダ（本体が YAML 形式を読むのと同じもの）で読むため、本体と同じ値になる。
+ * {@code nablarch-testing-yaml} のローダ（テスティングフレームワークが YAML 形式を読むのと同じもの）で読むため、
+ * テスティングフレームワークが読む値と同じになる。
  * {@code ~} ／ {@code NULL} が Java {@code null} にならず文字列になるのも、このローダの動作であり、
  * 本ツールでは変えない（{@link #readsTildeAsString} などに記す）。
  * </p>

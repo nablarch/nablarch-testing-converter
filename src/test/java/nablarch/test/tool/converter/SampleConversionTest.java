@@ -94,13 +94,14 @@ public class SampleConversionTest {
      * Given: climan／proman サンプルの YAML。
      * When : YAML→XLS 変換。
      * Then : 出力した Excel を本体の Excel リーダ（{@link FrameworkOracle}）で読んだ結果が、
-     *        元の YAML を本体の YAML リーダ（{@link YamlFrameworkOracle}）で読んだ結果と一致する。
+     *        元の YAML を {@code nablarch-testing-yaml} の YAML リーダ（{@link YamlFrameworkOracle}）で読んだ
+     *        結果と一致する。
      *
      * <p>
      * 上の {@link #convertsClimanSampleIncludingZeroRowTable} は出力されたことしか確かめない。
      * 本テストは、実プロジェクトのテストデータを Excel にしたとき、テスティングフレームワークが同じ意味に
      * 読むことを確かめる（YAML→XLS 方向の確認）。変換ツールのリーダで読み戻して比べると、
-     * 書き出しと読み戻しが同じ写し間違いをしたときに見逃すため、両側とも本体に読ませる。
+     * 書き出しと読み戻しが同じ写し間違いをしたときに見逃すため、両側ともテスティングフレームワークに読ませる。
      * </p>
      *
      * <p>
@@ -151,7 +152,8 @@ public class SampleConversionTest {
     }
 
     /**
-     * 1 つの読み込み単位の {@code setup_tables} を、Excel と YAML の両方から本体に読ませて比べる。
+     * 1 つの読み込み単位の {@code setup_tables} を、Excel と YAML の両方からテスティングフレームワークに
+     * 読ませて比べる。
      *
      * @param output    Excel の出力先
      * @param testClass テストクラス名（ブック名・YAML のディレクトリ名）

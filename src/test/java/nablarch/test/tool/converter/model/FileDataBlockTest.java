@@ -74,9 +74,9 @@ public class FileDataBlockTest {
 
     /**
      * ディレクティブのキーが {@code null} のブロックは生成できない。
-     * 記法はキー名と値の 2 要素で記述することを定めており、
-     * 本体スキーマ {@code $defs.directives} は {@code additionalProperties: false} でキーを列挙しているため、
-     * {@code null} のキーはそもそも書けない。
+     * 記法はキー名と値の 2 要素で記述することを定めており、{@code nablarch-testing-yaml} のスキーマ
+     * {@code $defs.directives} は {@code additionalProperties: false} でキーを列挙しているため、{@code null} の
+     * キーはそもそも書けない。
      */
     @Test
     public void ディレクティブのキーがnullのファイルブロックは生成できない() {
@@ -95,7 +95,7 @@ public class FileDataBlockTest {
 
     /**
      * ディレクティブの値が {@code null} のブロックは生成できない。
-     * 本体スキーマ {@code $defs.directives} の値型は string ／ boolean ／ integer だけで、
+     * {@code nablarch-testing-yaml} のスキーマ {@code $defs.directives} の値型は string ／ boolean ／ integer だけで、
      * {@code null} を許す定義が 1 つも無い。
      */
     @Test
@@ -158,7 +158,7 @@ public class FileDataBlockTest {
     /**
      * ファイル種別は<b>データ種別から導出される</b>。
      * <p>
-     * 本体スキーマ {@code nablarch/test/ntf-testdata-yaml-schema.json} の
+     * {@code nablarch-testing-yaml} のスキーマ {@code nablarch/test/ntf-testdata-yaml-schema.json} の
      * {@code $defs.file_data.properties.type} の description が「fixed = 固定長
      * （SETUP_FIXED / EXPECTED_FIXED）、variable = 可変長（SETUP_VARIABLE / EXPECTED_VARIABLE）」と、
      * 4 種のデータ種別それぞれに {@code fixed} ／ {@code variable} のどちらか一方を一意に割り当てている。
@@ -187,8 +187,7 @@ public class FileDataBlockTest {
      * <p>
      * 導出の対応が定まっているのは {@code SETUP_FIXED} ／ {@code EXPECTED_FIXED}（固定長）と
      * {@code SETUP_VARIABLE} ／ {@code EXPECTED_VARIABLE}（可変長）の 4 種だけであり
-     * （本体スキーマ {@code $defs.file_data.properties.type} の description ／
-     * 記法）、
+     * （{@code nablarch-testing-yaml} のスキーマ {@code $defs.file_data.properties.type} の description ／記法）、
      * それ以外のデータ種別に対する固定長／可変長の別は<b>NTF 仕様に無い</b>。
      * {@code public static} の受け口が黙って {@link FileType#VARIABLE} を返すと、
      * 「ファイル種別をデータ種別から導出し、不正な状態を型で表現できなくする」という趣旨が受け口の側で崩れる。

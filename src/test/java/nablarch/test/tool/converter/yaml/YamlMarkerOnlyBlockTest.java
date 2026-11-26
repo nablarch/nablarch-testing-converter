@@ -60,7 +60,7 @@ public class YamlMarkerOnlyBlockTest {
     }
 
     /**
-     * フィクスチャの取得元パス（本体の YAML 読み手へ渡す形）。
+     * フィクスチャの取得元パス（{@code nablarch-testing-yaml} の YAML 読み手へ渡す形）。
      *
      * @return 取得元パス
      */
@@ -73,8 +73,9 @@ public class YamlMarkerOnlyBlockTest {
     /**
      * Given: カラム名がマーカーカラム {@code [no]} だけの {@code list_maps} エントリ。
      *        値は定義順・辞書順とずらして並べる。
-     * When : 実 {@code .yaml} を変換ツールと本体それぞれに読ませる。
-     * Then : マーカーカラムの名前と各行の値が記述順で残り、エントリ数は本体の読みと一致する。
+     * When : 実 {@code .yaml} を変換ツールと {@code nablarch-testing-yaml} それぞれに読ませる。
+     * Then : マーカーカラムの名前と各行の値が記述順で残り、エントリ数は {@code nablarch-testing-yaml} の
+     *        読みと一致する。
      */
     @Test
     public void keepsMarkerOnlyColumnsAndValuesInListMap() {
@@ -92,10 +93,10 @@ public class YamlMarkerOnlyBlockTest {
         ListMapBlock block = YamlFixture.onlyBlock(container, ListMapBlock.class);
         List<Map<String, String>> oracle = YamlFrameworkOracle.listMap(oracleDir(), YamlFixture.RESOURCE,
                                                                        "requestParams");
-        assertThat("本体が読むエントリ数", oracle.size(), is(4));
-        assertThat("本体はマーカーカラムを値に持たない", oracle.get(0).isEmpty(), is(true));
+        assertThat("nablarch-testing-yaml が読むエントリ数", oracle.size(), is(4));
+        assertThat("nablarch-testing-yaml はマーカーカラムを値に持たない", oracle.get(0).isEmpty(), is(true));
         assertThat("マーカーカラムの名前が残る", block.getColumnNames(), is(Arrays.asList("[no]")));
-        assertThat("エントリ数が本体と一致する", block.getRows().size(), is(oracle.size()));
+        assertThat("エントリ数が nablarch-testing-yaml と一致する", block.getRows().size(), is(oracle.size()));
         assertThat("マーカーカラムの値が記述順で残る", block.getRows(), is(Arrays.asList(
                 Arrays.asList("3"),
                 Arrays.asList("1"),
@@ -107,8 +108,9 @@ public class YamlMarkerOnlyBlockTest {
 
     /**
      * Given: カラム名がマーカーカラム {@code [no]}・{@code [memo]} だけの {@code setup_tables} エントリ。
-     * When : 実 {@code .yaml} を変換ツールと本体それぞれに読ませる。
-     * Then : マーカーカラムの名前が記述順で残り、各行の値も記述順で残る。エントリ数は本体の読みと一致する
+     * When : 実 {@code .yaml} を変換ツールと {@code nablarch-testing-yaml} それぞれに読ませる。
+     * Then : マーカーカラムの名前が記述順で残り、各行の値も記述順で残る。エントリ数は
+     *        {@code nablarch-testing-yaml} の読みと一致する
      *        （テーブル系は経路が別なので個別に固定する）。
      *
      * <p>
@@ -134,13 +136,13 @@ public class YamlMarkerOnlyBlockTest {
         // Then
         TableDataBlock block = YamlFixture.onlyBlock(container, TableDataBlock.class);
         List<TableData> oracle = YamlFrameworkOracle.setupTables(oracleDir(), YamlFixture.RESOURCE);
-        assertThat("本体が読むテーブル数", oracle.size(), is(1));
-        assertThat("本体はマーカーカラムをカラム名に持たない",
+        assertThat("nablarch-testing-yaml が読むテーブル数", oracle.size(), is(1));
+        assertThat("nablarch-testing-yaml はマーカーカラムをカラム名に持たない",
                    Arrays.asList(oracle.get(0).getColumnNames()), is(Collections.<String>emptyList()));
-        assertThat("本体が読むエントリ数", oracle.get(0).size(), is(3));
+        assertThat("nablarch-testing-yaml が読むエントリ数", oracle.get(0).size(), is(3));
         assertThat("マーカーカラムの名前が記述順で残る",
                    block.getColumnNames(), is(Arrays.asList("[no]", "[memo]")));
-        assertThat("エントリ数が本体と一致する", block.getRows().size(), is(oracle.get(0).size()));
+        assertThat("エントリ数が nablarch-testing-yaml と一致する", block.getRows().size(), is(oracle.get(0).size()));
         assertThat("マーカーカラムの値が記述順で残る", block.getRows(), is(Arrays.asList(
                 Arrays.asList("3", "c"),
                 Arrays.asList("1", "a"),

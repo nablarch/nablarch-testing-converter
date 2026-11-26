@@ -360,7 +360,7 @@ public class XlsFormatWriterTest {
      *        書いた時点で、新しいレコードレイアウトとして扱われると定めており、レコード種別を書かない
      *        2 件目以降のレコードレイアウトは Excel 記法では書き表せない。読み戻せない版面を黙って
      *        書かず早期に失敗する。<b>YAML はこの形を書けるため、番人はモデルへ寄せず
-     *        書き出し側に残す</b>（記法、本体スキーマ {@code $defs.record_fragment} の
+     *        書き出し側に残す</b>（記法、{@code nablarch-testing-yaml} のスキーマ {@code $defs.record_fragment} の
      *        {@code required} は {@code record_type} を含まない）。
      */
     @Test(expected = IllegalStateException.class)

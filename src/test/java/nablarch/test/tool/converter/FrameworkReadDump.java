@@ -16,7 +16,8 @@ import nablarch.test.tool.converter.yaml.YamlFrameworkOracle;
  * 突き合わせ用の文字列へ写すヘルパ。
  *
  * <p>
- * Excel 形式と YAML 形式を本体に読ませた結果を、同じ並べ方の文字列にして比べるために使う。
+ * Excel 形式を nablarch-testing に、YAML 形式を {@code nablarch-testing-yaml} に読ませた結果を、
+ * 同じ並べ方の文字列にして比べるために使う。
  * </p>
  *
  * <p>
@@ -45,7 +46,7 @@ public final class FrameworkReadDump {
     /**
      * テーブルの一覧を、テーブル名・カラム名・行の値の文字列へ写す。
      *
-     * @param tables 本体が読んだテーブルの一覧
+     * @param tables テスティングフレームワークが読んだテーブルの一覧
      * @return 表現
      */
     public static String tables(List<TableData> tables) {
@@ -61,7 +62,7 @@ public final class FrameworkReadDump {
     /**
      * ファイルの一覧を、パス・フィールド名・値の文字列へ写す。
      *
-     * @param files 本体が読んだファイルの一覧
+     * @param files テスティングフレームワークが読んだファイルの一覧
      * @return 表現
      */
     public static String files(List<? extends DataFile> files) {
@@ -87,7 +88,7 @@ public final class FrameworkReadDump {
      * それ以外のレコード種別は、書いたとおりの文字列で比べる。
      * </p>
      *
-     * @param files 本体が読んだファイルの一覧
+     * @param files テスティングフレームワークが読んだファイルの一覧
      * @return 表現
      */
     public static String fileLayouts(List<? extends DataFile> files) {
@@ -112,7 +113,7 @@ public final class FrameworkReadDump {
     /**
      * レコード種別を省略したことを表す表記かを判定する。
      *
-     * @param recordType 本体が読んだレコード種別
+     * @param recordType テスティングフレームワークが読んだレコード種別
      * @return {@code null}・空文字・{@code default}（大文字と小文字を区別しない）なら真
      */
     private static boolean isOmittedRecordType(String recordType) {
@@ -122,7 +123,7 @@ public final class FrameworkReadDump {
     /**
      * {@code LIST_MAP} の行の一覧を、キーの辞書順に並べた文字列へ写す。
      *
-     * @param rows 本体が読んだ行の一覧
+     * @param rows テスティングフレームワークが読んだ行の一覧
      * @return 表現
      */
     public static String listMap(List<Map<String, String>> rows) {
@@ -148,8 +149,9 @@ public final class FrameworkReadDump {
     }
 
     /**
-     * 行の一覧の値の {@code null} を、{@value #NULL_VALUE} に置き換える。本体が読んだ値以外（変換ツールの中間モデル
-     * など）を、このクラスと同じ形の文字列にするときにも使う。
+     * 行の一覧の値の {@code null} を、{@value #NULL_VALUE} に置き換える。
+     * テスティングフレームワークが読んだ値以外（変換ツールの中間モデルなど）を、このクラスと同じ形の文字列に
+     * するときにも使う。
      *
      * @param rows 行の一覧
      * @return 置き換えた行の一覧

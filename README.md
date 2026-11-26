@@ -58,7 +58,7 @@ done
 
 ## ガイドのサンプルの YAML の写し
 
-`src/test/resources/nablarch/test/tool/converter/guide-samples` に、Nablarch システム開発ガイドのサンプルプロジェクトの、YAML 形式のテストデータを写しています。`GuideSampleYamlRoundTripTest` は、写した YAML を全件 YAML→Excel→YAML と往復させます。そして、元の YAML と往復した YAML を、変換ツールと本体の YAML 用のパーサの 2 つで読み、変換ツールで読んだ中間モデルと、パーサの戻り値が、それぞれ同じになることを確かめます。
+`src/test/resources/nablarch/test/tool/converter/guide-samples` に、Nablarch システム開発ガイドのサンプルプロジェクトの、YAML 形式のテストデータを写しています。`GuideSampleYamlRoundTripTest` は、写した YAML を全件 YAML→Excel→YAML と往復させます。そして、元の YAML と往復した YAML を、変換ツールと `nablarch-testing-yaml` の YAML 用のパーサの 2 つで読み、変換ツールで読んだ中間モデルと、パーサの戻り値が、それぞれ同じになることを確かめます。
 
 - 写し元: nablarch-system-development-guide の `Sample_Project/Source_Code` 配下の、`src/test` にある YAML（`.yaml`）。`Sample_Project/Source_Code` からの相対パスのまま置いています。
 - 写し元のコミット: nablarch-system-development-guide の `be20645`
@@ -81,7 +81,7 @@ done
 
 - 上の「写し元のコミット」を更新する。
 - 写した YAML に、NTF のテストデータでない YAML（アプリケーションの設定など）があれば、写しから除く。`GuideSampleYamlRoundTripTest` は、YAML 形式のテストデータとして読めないファイルがあると失敗する。
-- `GuideSampleYamlRoundTripTest` は、本体の YAML 用のパーサの戻り値が、元の YAML と往復した YAML のどちらでも空になるブロック（行が 0 件の `LIST_MAP` など）があると失敗する。空であることが正しい場合は、空で一致する期待を登録できるよう、テストを直す。
+- `GuideSampleYamlRoundTripTest` は、`nablarch-testing-yaml` の YAML 用のパーサの戻り値が、元の YAML と往復した YAML のどちらでも空になるブロック（行が 0 件の `LIST_MAP` など）があると失敗する。空であることが正しい場合は、空で一致する期待を登録できるよう、テストを直す。
 
 ## 依存関係
 

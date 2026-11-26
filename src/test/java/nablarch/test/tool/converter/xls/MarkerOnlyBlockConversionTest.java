@@ -237,7 +237,8 @@ public class MarkerOnlyBlockConversionTest {
 
     /**
      * Given: マーカーカラム {@code [no]} だけの {@code SETUP_TABLE} を持つ実 {@code .xlsx}。
-     * When : Excel → YAML へ変換し、変換前後をそれぞれの本体の読み手に読ませる。
+     * When : Excel → YAML へ変換し、変換前を nablarch-testing、変換後を {@code nablarch-testing-yaml} の
+     *        読み手に読ませる。
      * Then : テーブルのエントリ数が一致する（テーブル系は経路が別なので個別に固定する）。
      */
     @Test
@@ -295,7 +296,7 @@ public class MarkerOnlyBlockConversionTest {
      * Given: マーカーカラム {@code [no]} だけの {@code list_maps} エントリを持つ実 {@code .yaml}。
      * When : YAML → Excel → YAML と往復させる。
      * Then : 最後の {@code .yaml} の行（キーと値・並び）が最初の {@code .yaml} と同じで、
-     *        本体が読むエントリ数も変わらない。
+     *        {@code nablarch-testing-yaml} が読むエントリ数も変わらない。
      */
     @Test
     public void roundTripsMarkerOnlyListMapFromYaml() {
@@ -310,7 +311,7 @@ public class MarkerOnlyBlockConversionTest {
         // Then
         assertThat("往復後の YAML の行（キー・値・並び）が起点と一致する",
                    loadListMapRows(dir(3)), is(expectedRows()));
-        assertThat("本体が読むエントリ数",
+        assertThat("nablarch-testing-yaml が読むエントリ数",
                    YamlFrameworkOracle.listMap(dir(3).toAbsolutePath().toString(), SHEET, LIST_MAP_ID).size(),
                    is(VALUES.size()));
     }

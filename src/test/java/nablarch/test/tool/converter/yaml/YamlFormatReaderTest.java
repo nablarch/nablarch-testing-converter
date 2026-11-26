@@ -31,10 +31,11 @@ import org.junit.Test;
  * {@link YamlFormatReader} のテストクラス。
  *
  * <p>
- * 本リーダは本体 YAML ビルダ（{@link YamlBuilderAccessor} 経由）で構造を得て、{@code loadRawMap} の
- * 順序保持 Map から原文を復元し中間モデルへ写す。各テストは {@code loadRawMap} のみを差し替えた
- * アクセサ（{@link #reader(Map)}）を用い、本体の実ビルダを通る統合テストとしてブロックの内容を検証する
- * （リーダは {@code loadRawMap} で 1 回だけ読み、その Map を {@code read*} に渡すため、差し替え一点で器も原文も同一の in-memory Map から駆動する）。
+ * 本リーダは {@code nablarch-testing-yaml} の YAML ビルダ（{@link YamlBuilderAccessor} 経由）で構造を得て、
+ * {@code loadRawMap} の順序保持 Map から原文を復元し中間モデルへ写す。各テストは {@code loadRawMap} のみを
+ * 差し替えたアクセサ（{@link #reader(Map)}）を用い、{@code nablarch-testing-yaml} の実ビルダを通る統合テストとして
+ * ブロックの内容を検証する（リーダは {@code loadRawMap} で 1 回だけ読み、その Map を {@code read*} に渡すため、
+ * 差し替え一点で器も原文も同一の in-memory Map から駆動する）。
  * </p>
  *
  * @author kiyobot
@@ -189,7 +190,7 @@ public class YamlFormatReaderTest {
      * </p>
      *
      * <p>
-     * <b>本体スキーマはこの条件を {@code required} で表現できていないが、矛盾ではない。</b>
+     * <b>{@code nablarch-testing-yaml} のスキーマはこの条件を {@code required} で表現できていないが、矛盾ではない。</b>
      * {@code $defs.field_def} の {@code required} は {@code ["name", "type"]} で {@code length} を
      * 含まないものの、同定義の {@code description} 自身が「固定長ファイル（type=fixed）では
      * {@code length} が実質必須（省略すると NTF パーサが record-length を計算できない）」と書いており、
@@ -369,7 +370,7 @@ public class YamlFormatReaderTest {
      * Then : IllegalArgumentException（{@link MessageDataBlock} が生成時点で拒否する）。
      *
      * <p>
-     * <b>この入力は本体スキーマに適合しない。</b>{@code $defs.message_data} は
+     * <b>この入力は {@code nablarch-testing-yaml} のスキーマに適合しない。</b>{@code $defs.message_data} は
      * {@code required} ＝ {@code ["id", "records"]} かつ {@code records.minItems} ＝ 1 であり、
      * {@code records:} を省いても {@code records: []} と書いても通らない。記法にも電文の
      * レコード 0 件を表す書き方が無く、電文が存在しない場合は<b>データブロックごと省略する</b>。

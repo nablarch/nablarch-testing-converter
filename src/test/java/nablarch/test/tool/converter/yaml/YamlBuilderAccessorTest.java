@@ -27,10 +27,12 @@ import org.junit.Test;
 /**
  * {@link YamlBuilderAccessor} のテストクラス。
  * <p>
- * 本アクセサは本体 YAML ビルダを空インタープリタ・補完なしで配線し、生の本体器を取り出す。Excel 経路の
- * {@link nablarch.test.core.reader.XlsParserAccessor} と対称。各テストは「本体器を返すこと」と「IN 値が記法のまま（未加工。
- * {@code ${...}}・{@code ${binaryFile:...}}・{@code null}・{@code ""} がそのまま）であること」、および
- * {@code loadRawMap} が順序保持の原文 Map を返すことを検証する。
+ * 本アクセサは {@code nablarch-testing-yaml} の YAML ビルダを空インタープリタ・補完なしで配線し、生の器
+ * （nablarch-testing の {@code TableData}・{@code DataFile}、{@code nablarch-testing-yaml} の
+ * {@code MessageContent}）を取り出す。Excel 経路の {@link nablarch.test.core.reader.XlsParserAccessor} と対称。
+ * 各テストは「器を返すこと」と「IN 値が記法のまま（未加工。{@code ${...}}・{@code ${binaryFile:...}}・
+ * {@code null}・{@code ""} がそのまま）であること」、および {@code loadRawMap} が順序保持の原文 Map を返すことを
+ * 検証する。
  * </p>
  *
  * @author kiyobot
@@ -231,11 +233,10 @@ public class YamlBuilderAccessorTest {
      * {@code group_id} 付きの MSG1・MSG2・MSG3 は含まれない。
      * </p>
      * <p>
-     * 記法（グループ ID を省略した場合はデフォルトグループが
-     * 対象になる）どおりの挙動である。本体ビルダは {@code group_id} が非 null のエントリしか
-     * 返さないため、{@link YamlBuilderAccessor} 側の前処理
-     * （{@code defaultGroupOnlyYaml}）でしか実現できない。この前処理の直接の担保である
-     * （前処理が無いと、{@code group_id} を省略したエントリが黙って消える）。
+     * 記法（グループ ID を省略した場合はデフォルトグループが対象になる）どおりの挙動である。
+     * {@code nablarch-testing-yaml} の YAML ビルダは {@code group_id} が非 null のエントリしか返さないため、
+     * {@link YamlBuilderAccessor} 側の前処理（{@code defaultGroupOnlyYaml}）でしか実現できない。
+     * この前処理の直接の担保である（前処理が無いと、{@code group_id} を省略したエントリが黙って消える）。
      * </p>
      */
     @Test

@@ -236,7 +236,8 @@ public class YamlTestDataValidatorTest {
     }
 
     /**
-     * [Given] list_maps の行に、大文字・小文字だけが違うキー（LIST_MAP は本体が大文字にしない）
+     * [Given] list_maps の行に、大文字・小文字だけが違うキー
+     *         （LIST_MAP は {@code nablarch-testing-yaml} が大文字にしない）
      * [When]  validate
      * [Then]  エラーなし（V-COLCASE の対象はテーブルだけ）
      */

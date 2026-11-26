@@ -71,7 +71,8 @@ public class MessageDataBlockTest {
     /**
      * ディレクティブのキー・値が {@code null} の電文ブロックは生成できない。
      * 根拠は、ディレクティブを「キー名と値の 2 要素」で記述すると定め、要素数が 2 未満のディレクティブを
-     * 記述時のエラーに挙げる記法と、{@code null} を許す定義を持たない本体スキーマ {@code $defs.directives}。
+     * 記述時のエラーに挙げる記法と、{@code null} を許す定義を持たない
+     * {@code nablarch-testing-yaml} のスキーマ {@code $defs.directives} である。
      */
     @Test
     public void ディレクティブのキーまたは値がnullの電文ブロックは生成できない() {
@@ -194,7 +195,7 @@ public class MessageDataBlockTest {
      * 本文レコードを 1 件も持たない電文ブロックは生成できない。
      * 記法に電文のレコード 0 件を表す書き方が無く、電文が存在しない場合は
      * 記法のとおり<b>データブロックごと省略する</b>。
-     * 本体スキーマの電文系 3 定義（{@code $defs.message_data} ／
+     * {@code nablarch-testing-yaml} のスキーマの電文系 3 定義（{@code $defs.message_data} ／
      * {@code $defs.expected_request_message_data} ／ {@code $defs.group_message_data}）も
      * {@code records} を必須かつ {@code minItems} ＝ 1 とする。
      *
