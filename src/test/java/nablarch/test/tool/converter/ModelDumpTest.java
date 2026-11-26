@@ -34,8 +34,9 @@ public class ModelDumpTest {
     /**
      * Given: 中間モデルのブロックの種類（sealed の継承）。
      * When : 許可されたサブクラス（{@code getPermittedSubclasses}）を集める。
-     * Then : {@link ModelDump#excelSectionAcrossYaml} がブロックを書くときに書き分けている種類と同じである。
-     *        種類が増えたら、ここで気付ける。
+     * Then : テストに書いたクラスの一覧と同じである（{@code TestDataBlock} のサブクラスは、{@link ModelDump} が
+     *        ブロックを書くときに書き分けている 3 種類。{@code ColumnRowDataBlock} のサブクラスは、テーブルと
+     *        LIST_MAP）。種類が増えたら、ここで気付ける。
      */
     @Test
     public void coversEveryBlockKind() {
@@ -63,6 +64,76 @@ public class ModelDumpTest {
         assertThat(ModelDump.value("a\"b\\c\nd\re\tf"), is("\"a\\\"b\\\\c\\nd\\re\\tf\""));
         assertThat("区切りの文字を含む 1 つの値と、2 つの値", ModelDump.value("a, b"),
                 not(is(ModelDump.value("a") + ", " + ModelDump.value("b"))));
+    }
+
+    /**
+     * Given: どの種類のブロックも、すべての項目に値を入れたシート。テーブル・LIST_MAP はカラム名と 2 行、固定長の
+     *        ファイルはディレクティブと、レコード種別・フィールドの名前・型・長さ・行を持つ 2 つのレコード、
+     *        可変長のファイルはディレクティブと、長さの無いフィールドを持つレコード、電文はディレクティブ・
+     *        FW 制御ヘッダ・レコード。ディレクティブと FW 制御ヘッダは、キーの逆順に入れる。
+     * When : YAML 形式と Excel 形式の書き方の違いをそろえる（{@link ModelDump#excelSectionAcrossYaml}）。
+     * Then : すべての項目の値が書かれ、ディレクティブと FW 制御ヘッダはキーの順に並ぶ。
+     */
+    @Test
+    public void writesEveryValueOfEachBlockKind() {
+        // Given
+        RecordLayout header = new RecordLayout("header", Arrays.asList(
+                new FieldDef("kind", "X", "1"), new FieldDef("date", "X", "8")),
+                Collections.singletonList(Arrays.asList("H", "20261126")));
+        RecordLayout data = new RecordLayout("data", Collections.singletonList(new FieldDef("amount", "Z", "5")),
+                Arrays.asList(Collections.singletonList("1"), Collections.singletonList("2")));
+        RecordLayout body = new RecordLayout("body", Collections.singletonList(new FieldDef("name", "N", "10")),
+                Collections.singletonList(Collections.singletonList("abc")));
+        RecordLayout variable = new RecordLayout("rec", Collections.singletonList(new FieldDef("code", "X", null)),
+                Collections.singletonList(Collections.singletonList("c1")));
+        TestDataSection section = new TestDataSection("s", Arrays.<TestDataBlock>asList(
+                new TableDataBlock(DataType.SETUP_TABLE_DATA, "G", "T", Arrays.asList("ID", "NAME"),
+                        Arrays.asList(Arrays.asList("1", "a"), Arrays.asList("2", "b"))),
+                new ListMapBlock("", "l", Arrays.asList("K", "V"),
+                        Arrays.asList(Arrays.asList("k1", "v1"), Arrays.asList("k2", "v2"))),
+                new FileDataBlock(DataType.SETUP_FIXED, "", "f.dat",
+                        map("text-encoding", "UTF-8", "record-separator", "LF"), Arrays.asList(header, data)),
+                new FileDataBlock(DataType.SETUP_VARIABLE, "", "v.csv", map("text-encoding", "MS932"),
+                        Collections.singletonList(variable)),
+                new MessageDataBlock(DataType.MESSAGE, "", "m", map("text-encoding", "UTF-8", "file-type", "Fixed"),
+                        map("requestId", "R1", "messageId", "M1"), Collections.singletonList(body))));
+
+        // When
+        String dump = ModelDump.excelSectionAcrossYaml(section, false);
+
+        // Then
+        assertThat(dump, is(String.join("",
+                "SETUP_TABLE_DATA groupId=\"G\" id=\"T\"\n",
+                "  columns=[\"ID\", \"NAME\"]\n",
+                "  row=[\"1\", \"a\"]\n",
+                "  row=[\"2\", \"b\"]\n",
+                "LIST_MAP groupId=\"\" id=\"l\"\n",
+                "  columns=[\"K\", \"V\"]\n",
+                "  row=[\"k1\", \"v1\"]\n",
+                "  row=[\"k2\", \"v2\"]\n",
+                "SETUP_FIXED groupId=\"\" id=\"f.dat\"\n",
+                "  fileType=FIXED\n",
+                "  directives={\"record-separator\"=\"LF\", \"text-encoding\"=\"UTF-8\"}\n",
+                "  record=\"header\"\n",
+                "    field=\"kind\" \"X\" \"1\"\n",
+                "    field=\"date\" \"X\" \"8\"\n",
+                "    row=[\"H\", \"20261126\"]\n",
+                "  record=\"data\"\n",
+                "    field=\"amount\" \"Z\" \"5\"\n",
+                "    row=[\"1\"]\n",
+                "    row=[\"2\"]\n",
+                "SETUP_VARIABLE groupId=\"\" id=\"v.csv\"\n",
+                "  fileType=VARIABLE\n",
+                "  directives={\"text-encoding\"=\"MS932\"}\n",
+                "  record=\"rec\"\n",
+                "    field=\"code\" \"X\" <null>\n",
+                "    row=[\"c1\"]\n",
+                "MESSAGE groupId=\"\" id=\"m\"\n",
+                "  directives={\"file-type\"=\"Fixed\", \"text-encoding\"=\"UTF-8\"}\n",
+                "  fwHeader={\"messageId\"=\"M1\", \"requestId\"=\"R1\"}\n",
+                "  record=\"body\"\n",
+                "    field=\"name\" \"N\" \"10\"\n",
+                "    row=[\"abc\"]\n")));
     }
 
     /**
@@ -315,6 +386,20 @@ public class ModelDumpTest {
             }
         }
         return columns;
+    }
+
+    /**
+     * キーと値を交互に並べた引数から、入れた順を保つ Map を作る。
+     *
+     * @param keysAndValues キーと値（交互に並べる）
+     * @return Map
+     */
+    private static Map<String, String> map(String... keysAndValues) {
+        Map<String, String> map = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            map.put(keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return map;
     }
 
     /**
