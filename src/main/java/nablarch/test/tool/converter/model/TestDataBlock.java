@@ -14,7 +14,8 @@ import java.util.Set;
  * </p>
  *
  * <p>
- * <b>{@code groupId} は {@code [ ]} を付けない値である</b>（{@link nablarch.test.tool.converter.reader.GroupIdNotation}）。
+ * <b>{@code groupId} は {@code [ ]} を付けない値である</b>
+ * （{@link nablarch.test.tool.converter.reader.GroupIdNotation}）。
  * </p>
  *
  * <p>
@@ -26,7 +27,8 @@ import java.util.Set;
  *   <li>{@code dataType} に {@link DataType#DEFAULT} は不可。YAML のトップレベルキーに対応が無く表現できない。</li>
  *   <li>データ種別はブロックのクラスの系統に属すること。データタイプとブロックの形は 1:1 に対応し、
  *       系統の違う組は YAML ではスキーマ違反、Excel では読み戻すと別種のブロックになる。</li>
- *   <li>{@code groupId} は {@code null} 不可。どちらの記法も {@code null} と空文字を区別できないため、省略は空文字で表す。</li>
+ *   <li>{@code groupId} は {@code null} 不可。どちらの記法も {@code null} と空文字を区別できないため、
+ *       省略は空文字で表す。</li>
  *   <li>{@code identifier} は {@code null} 不可（記法上の必須要素）。空文字は往復できるため通す。</li>
  * </ul>
  *
@@ -35,8 +37,13 @@ import java.util.Set;
 public abstract sealed class TestDataBlock
         permits ColumnRowDataBlock, FileDataBlock, MessageDataBlock {
 
+    /** データ種別 */
     private final DataType dataType;
+
+    /** グループ ID（{@code [ ]} を付けない値） */
     private final String groupId;
+
+    /** 識別子 */
     private final String identifier;
 
     /**
@@ -103,11 +110,7 @@ public abstract sealed class TestDataBlock
 
     /**
      * データ種別が、そのブロックのクラスの系統に属することを確かめる。
-     *
-     * <p>
-     * コンストラクタ以外からも直接呼ばれるため、{@code null} もここで拒否する
-     * （{@link NullPointerException} にはしない）。
-     * </p>
+     * コンストラクタの外（{@link FileDataBlock#fileTypeOf}）からも呼ばれるため、{@code null} もここで拒む。
      *
      * @param blockClass 具体ブロックのクラス
      * @param permitted  そのクラスが取りうるデータ種別

@@ -23,8 +23,13 @@ package nablarch.test.tool.converter.model;
  */
 public final class FieldDef {
 
+    /** フィールド名称 */
     private final String name;
+
+    /** データ型 */
     private final String type;
+
+    /** フィールド長（可変長ファイルでは {@code null}） */
     private final String length;
 
     /**

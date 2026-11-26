@@ -24,7 +24,10 @@ import java.util.List;
  */
 public final class TestDataContainer {
 
+    /** ブック名／ディレクトリ名（拡張子なし） */
     private final String name;
+
+    /** 読み込み単位のリスト（記述順） */
     private final List<TestDataSection> sections;
 
     /**

@@ -33,7 +33,12 @@ import java.util.Set;
 public final class FileDataBlock extends TestDataBlock {
 
     /** ファイルデータブロックの種別。SETUP／EXPECTED を問わず固定長か可変長かを区別する。 */
-    public enum FileType { FIXED, VARIABLE }
+    public enum FileType {
+        /** 固定長 */
+        FIXED,
+        /** 可変長 */
+        VARIABLE
+    }
 
     /**
      * 取りうるデータ種別。YAML のトップレベルキー {@code setup_files} ／ {@code expected_files}
@@ -43,7 +48,10 @@ public final class FileDataBlock extends TestDataBlock {
             DataType.SETUP_FIXED, DataType.EXPECTED_FIXED,
             DataType.SETUP_VARIABLE, DataType.EXPECTED_VARIABLE);
 
+    /** ディレクティブ（記述順） */
     private final Map<String, String> directives;
+
+    /** レコードレイアウト群（記述順） */
     private final List<RecordLayout> records;
 
     /**
@@ -60,6 +68,9 @@ public final class FileDataBlock extends TestDataBlock {
      * @param records    レコードレイアウト群（記述順。FW_HEADER もスキップせず保持）
      * @throws IllegalArgumentException {@code dataType} が SETUP_FIXED ／ EXPECTED_FIXED ／
      *                                  SETUP_VARIABLE ／ EXPECTED_VARIABLE のいずれでもない場合、
+     *                                  {@code groupId} ／ {@code identifier} が {@code null} の場合、
+     *                                  {@code directives} かそのキー・値が {@code null} の場合、
+     *                                  {@code records} かその要素が {@code null} の場合、
      *                                  固定長系でフィールド長を持たないフィールド定義がある場合、
      *                                  または可変長系でフィールド長を持つフィールド定義がある場合
      */

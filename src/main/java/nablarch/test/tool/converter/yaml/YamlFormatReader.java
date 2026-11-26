@@ -36,28 +36,29 @@ import nablarch.test.tool.converter.reader.FragmentView;
  * YAML（1 ファイル）を読み込み、中間モデル（{@link TestDataContainer}）へ写す IN リーダ。
  *
  * <p>
- * YAML の構造解釈は本体に任せ（{@link YamlBuilderAccessor} 経由）、本体が正規化してしまう値
- * （カラム名の大文字化・長さ省略・型表記など）だけを YAML の原文から復元する。
+ * YAML の構造解釈は {@code nablarch-testing-yaml} に任せ（{@link YamlBuilderAccessor} 経由）、
+ * その読み込み結果で正規化されてしまう値（カラム名の大文字化・長さ省略・型表記など）だけを
+ * YAML の原文から復元する。
  * </p>
  *
  * @author kiyobot
  */
 public class YamlFormatReader implements TestDataFormatReader {
 
-    /** 本体再利用のためのアクセサ */
+    /** {@code nablarch-testing-yaml} を再利用するためのアクセサ */
     private final YamlBuilderAccessor accessor;
 
     /**
-     * 本番用コンストラクタ。実 YAML を読む {@link YamlBuilderAccessor} を構成する。
+     * コンストラクタ。
      */
     public YamlFormatReader() {
         this(new YamlBuilderAccessor());
     }
 
     /**
-     * アクセサを注入するコンストラクタ（主にテスト用）。
+     * アクセサを指定するコンストラクタ。
      *
-     * @param accessor 本体再利用のためのアクセサ
+     * @param accessor {@code nablarch-testing-yaml} を再利用するためのアクセサ
      */
     YamlFormatReader(YamlBuilderAccessor accessor) {
         this.accessor = accessor;
@@ -137,7 +138,8 @@ public class YamlFormatReader implements TestDataFormatReader {
     // ------------------------------------------------------------------------
 
     /**
-     * テーブル系ブロックを写す。マーカーカラムだけのエントリを除き、本体の読み込み結果をそのまま用いる。
+     * テーブル系ブロックを写す。マーカーカラムだけのエントリを除き、{@code nablarch-testing-yaml} の読み込み結果を
+     * そのまま用いる。
      *
      * @param basePath     ディレクトリ
      * @param yaml         トップレベル Map
@@ -154,7 +156,7 @@ public class YamlFormatReader implements TestDataFormatReader {
                 TableData table = tables.get(t);
                 String[] columns = table.getColumnNames();
                 if (columns.length == 0) {
-                    // 本体はマーカーカラムを落とすため、マーカーカラムだけのエントリは原文から写す。
+                    // nablarch-testing-yaml はマーカーカラムを落とすため、マーカーカラムだけのエントリは原文から写す。
                     requireSameSize(tables.size(), entries.size(), sectionKey, groupId);
                     List<String> markerColumns = markerOnlyColumns(entries.get(t));
                     if (!markerColumns.isEmpty()) {
@@ -219,7 +221,8 @@ public class YamlFormatReader implements TestDataFormatReader {
     // ------------------------------------------------------------------------
 
     /**
-     * ファイル系ブロックを写す。本体の {@link DataFile} と同じグループの原文エントリは 1:1 同順で対応する。
+     * ファイル系ブロックを写す。{@code nablarch-testing-yaml} が読んだ {@link DataFile} と、
+     * 同じグループの原文エントリは 1:1 同順で対応する。
      *
      * @param basePath     ディレクトリ
      * @param yaml         トップレベル Map
@@ -281,7 +284,7 @@ public class YamlFormatReader implements TestDataFormatReader {
     // ------------------------------------------------------------------------
 
     /**
-     * 送信系ブロックを写す。本体には {@code group_id} 省略（デフォルトグループ）を {@code null} で渡す。
+     * 送信系ブロックを写す。
      *
      * <p>
      * グループ ID のあるエントリは、グループごとに、最初に出てきた位置へまとめる（Excel 形式では、同じグループの
@@ -330,7 +333,7 @@ public class YamlFormatReader implements TestDataFormatReader {
      * 送信系の 1 エントリを、{@link MessageDataBlock} へ写す。
      *
      * @param type  データタイプ（送信系 4 種）
-     * @param body  本体が読んだ本文
+     * @param body  {@code nablarch-testing-yaml} が読んだ本文
      * @param entry エントリ Map
      * @return メッセージデータブロック
      */
@@ -349,12 +352,14 @@ public class YamlFormatReader implements TestDataFormatReader {
     /**
      * 器のビューと原文レコードから、レコードレイアウト群を組み立てる。
      * <p>
-     * フィールド定義とレコード種別は原文を正とする（本体は型表記と長さ省略を正規化してしまうため）。
+     * フィールド定義とレコード種別は原文を正とする（{@code nablarch-testing-yaml} の読み込み結果では、
+     * 型表記と長さ省略が正規化されてしまうため）。
      * </p>
      *
      * @param view           器のビュー
      * @param alignedRecords 器の断片と同順の原文レコード
      * @return レコードレイアウト群
+     * @throws IllegalStateException 器の断片の数と原文レコードの数が一致しない場合
      */
     private List<RecordLayout> toRecordLayouts(FileView view, List<Map<String, Object>> alignedRecords) {
         List<FragmentView> fragments = view.getFragments();
@@ -383,7 +388,12 @@ public class YamlFormatReader implements TestDataFormatReader {
         return records;
     }
 
-    /** "Default" は NTF 仕様に存在しない値（Excelでは空欄）のため null に正規化する。 */
+    /**
+     * レコード種別を正規化する。"Default"・"default" は NTF 仕様に存在しない値（Excel では空欄）のため null にする。
+     *
+     * @param recordType レコード種別（{@code null} 可）
+     * @return レコード種別。"Default"・"default" の場合は {@code null}
+     */
     private static String normalizeRecordType(String recordType) {
         if ("Default".equals(recordType) || "default".equals(recordType)) {
             return null;
@@ -521,7 +531,7 @@ public class YamlFormatReader implements TestDataFormatReader {
     /**
      * エントリの行を、指定のカラム名の並びで原文のまま取り出す。
      * <p>
-     * 空行の除去は本体と同じ条件にするため {@link YamlSection#dropBlankRows} を使う。
+     * 空行の除去は {@code nablarch-testing-yaml} と同じ条件にするため {@link YamlSection#dropBlankRows} を使う。
      * </p>
      *
      * @param entry   エントリ Map（{@code rows} を持つ）
@@ -620,6 +630,7 @@ public class YamlFormatReader implements TestDataFormatReader {
      * @param entrySize     原文エントリ数
      * @param sectionKey    診断用：セクションキー
      * @param group         診断用：グループ ID
+     * @throws IllegalStateException 器の要素数と原文エントリ数が一致しない場合
      */
     private static void requireSameSize(int containerSize, int entrySize, String sectionKey, String group) {
         if (containerSize != entrySize) {

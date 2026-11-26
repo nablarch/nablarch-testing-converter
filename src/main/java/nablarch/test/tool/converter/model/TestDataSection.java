@@ -21,7 +21,10 @@ import java.util.List;
  */
 public final class TestDataSection {
 
+    /** シート名／ファイル名（拡張子なし） */
     private final String name;
+
+    /** データブロックのリスト（記述順） */
     private final List<TestDataBlock> blocks;
 
     /**

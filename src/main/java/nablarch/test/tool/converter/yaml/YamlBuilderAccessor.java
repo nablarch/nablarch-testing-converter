@@ -57,8 +57,7 @@ public class YamlBuilderAccessor {
     private final YamlMessageBuilder messageBuilder;
 
     /**
-     * コンストラクタ。ビルダを値加工なし（{@link InterpreterResolver#raw()}）で構成する。
-     * DB に接続しないよう {@link StubDbInfo} を用いる。
+     * コンストラクタ。DB には接続しない。
      */
     public YamlBuilderAccessor() {
         InterpreterResolver raw = InterpreterResolver.raw();
@@ -80,6 +79,9 @@ public class YamlBuilderAccessor {
      * @param path     取得元パス
      * @param resource リソース名（拡張子なし）
      * @return YAML トップレベル Map（空ファイルの場合は空 Map）
+     * @throws IllegalStateException ファイルを読めない場合、YAML として解析できない場合（重複キーを含む）、
+     *                               またはルートがマッピングでない場合
+     * @throws nablarch.test.core.reader.yaml.YamlSchemaValidationException スキーマに違反する場合
      */
     public Map<String, Object> loadRawMap(String path, String resource) {
         return YamlLoader.loadWithoutCache(path, resource);
@@ -102,7 +104,7 @@ public class YamlBuilderAccessor {
      *
      * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）
+     * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）。デフォルトグループは空文字
      * @param type     データタイプ（{@link DataType#SETUP_TABLE_DATA}／
      *                 {@link DataType#EXPECTED_TABLE_DATA}／{@link DataType#EXPECTED_COMPLETED}）
      * @return テーブルデータ一覧
@@ -130,7 +132,7 @@ public class YamlBuilderAccessor {
      *
      * @param yaml     {@link #loadRawMap} で読んだトップレベル Map
      * @param path     取得元パス
-     * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）
+     * @param groupId  グループ ID（{@code [ ]} を付けない値。{@link GroupIdNotation}）。デフォルトグループは空文字
      * @param type     データタイプ（{@link DataType#SETUP_FIXED}／{@link DataType#EXPECTED_FIXED}／
      *                 {@link DataType#SETUP_VARIABLE}／{@link DataType#EXPECTED_VARIABLE}）
      * @return ファイル一覧

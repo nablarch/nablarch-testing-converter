@@ -12,7 +12,6 @@ import nablarch.test.tool.converter.reader.FragmentView;
  * （{@link FileView}）へ写すアクセサ。
  * <p>
  * 読み取る項目が protected のため、本体と同じパッケージに置いている。
- * レコード種別は本体で private のため読めず、{@link FragmentView} は保持しない。
  * </p>
  *
  * @author kiyobot

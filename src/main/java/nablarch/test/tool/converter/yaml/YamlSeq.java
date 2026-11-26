@@ -19,6 +19,8 @@ class YamlSeq {
     private boolean dashPending = true;
 
     /**
+     * コンストラクタ。
+     *
      * @param sb    出力先
      * @param level 項目のレベル
      */
@@ -40,7 +42,7 @@ class YamlSeq {
     /**
      * 利用者が書くキー（カラム名など）のプロパティ行を出力する。
      *
-     * @param k 利用者が書くキー（{@link YamlFormatWriter#userKey} で囲んで書く）
+     * @param k 利用者が書くキー（ダブルクォートで囲んで出力する）
      * @param v 値（クォートして出力。{@code null} は {@code null}）
      */
     void userProp(String k, String v) {

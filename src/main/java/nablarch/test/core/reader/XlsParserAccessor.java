@@ -31,8 +31,10 @@ import nablarch.test.tool.converter.xls.MessageData;
  * 本体 Parser の取り出し口や一部コンストラクタがパッケージプライベートのため、本体と同じパッケージに置いている。
  * </p>
  * <p>
- * 値の意味を本体と揃えるため、本体の単体テストと同じインタープリタ列を使う。{@code ${...}} などの
- * 特殊記法を扱うインタープリタは渡さず、記法のまま運ぶ。デフォルト値補完などの後処理はしない。
+ * 値の意味を本体と揃えるため、インタープリタ列には、{@code nablarch-testing-default-configuration} の既定の
+ * インタープリタ列（{@code test-data-interpreter.xml}）から、特殊記法を扱う
+ * {@code DateTimeInterpreter}・{@code CompositeInterpreter} を除いたもの（順は同じ）を使う。
+ * {@code ${...}} などの特殊記法は記法のまま運ぶ。デフォルト値補完などの後処理はしない。
  * </p>
  *
  * @author kiyobot
@@ -42,7 +44,11 @@ public class XlsParserAccessor {
     /** 空の interpreters（生行を原文のまま取り出す用） */
     private static final List<TestDataInterpreter> EMPTY_INTERPRETERS = Collections.emptyList();
 
-    /** テスティングフレームワークが単体テストで使うのと同順のインタープリタ列 */
+    /**
+     * {@code nablarch-testing-default-configuration} の既定のインタープリタ列
+     * （{@code test-data-interpreter.xml}）から、特殊記法を扱う
+     * {@code DateTimeInterpreter}・{@code CompositeInterpreter} を除いたもの（順は同じ）
+     */
     private static final List<TestDataInterpreter> INTERPRETERS = Collections.unmodifiableList(
             Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer(),
                                                new LineSeparatorInterpreter()));
@@ -97,7 +103,7 @@ public class XlsParserAccessor {
      *
      * @param path     取得元パス
      * @param resource 取得元リソース名
-     * @param id       ID
+     * @param id       LIST_MAP の ID（{@code =}以降の識別子）
      * @return 行データ一覧（キーはヘッダ行のカラム名）
      */
     public List<Map<String, String>> readListMap(String path, String resource, String id) {
@@ -158,7 +164,6 @@ public class XlsParserAccessor {
 
     /**
      * メッセージ（{@link DataType#MESSAGE}）を取り出す。
-     * 本文は {@link MessagePool#getSource()} が protected で読めないため、パーサから直接取り出す。
      *
      * @param path     取得元パス
      * @param resource 取得元リソース名
@@ -168,6 +173,7 @@ public class XlsParserAccessor {
     public MessageData readMessage(String path, String resource, String id) {
         MessageParser parser = new MessageParser(reader, INTERPRETERS, DataType.MESSAGE);
         parser.parse(path, resource, id, false); // 変換器経路: 本体静的キャッシュを汚染しない
+        // 本文は MessagePool#getSource() が protected で読めないため、パーサから直接取り出す。
         List<FixedLengthFile> bodies = parser.getDelegate().getResult();
         if (bodies.isEmpty()) {
             return null;
@@ -212,7 +218,6 @@ public class XlsParserAccessor {
 
     /**
      * リソース内の全データブロックのヘッダ（データタイプ・グループ ID・識別子）を記述順に列挙する。
-     * マーカー行の判定は本体の処理を使う。
      *
      * @param path     取得元パス
      * @param resource 取得元リソース名
@@ -266,9 +271,9 @@ public class XlsParserAccessor {
     /**
      * カラムがマーカーカラムだけのブロックの版面（カラム名と各行の値）を取り出す。
      * <p>
-     * マーカーカラムは本体の器に残らないため、行から直接取り出す。値は本体と同じインタープリタ列を通す
+     * 値は、ほかのブロックと同じインタープリタ列（{@link #INTERPRETERS}）で解釈する
      * （本体はマーカーカラムにも同じ解釈を掛けるため）。
-     * 行末の空セル除去は解釈後の {@code null} まで落とすため行わず、足りない位置を空文字で埋める。
+     * カラム名の数に満たない行は、足りない位置を空文字で埋める。
      * </p>
      *
      * @param path       取得元パス
@@ -283,6 +288,8 @@ public class XlsParserAccessor {
         BodyLineCollector collector =
                 new BodyLineCollector(reader, INTERPRETERS, type, groupId, identifier, false);
         collector.parse(path, resource, "", false); // 変換器経路: 本体静的キャッシュを汚染しない
+        // マーカーカラムは本体の器に残らないため、行から直接取り出す。
+        // 行末の空セル除去は、解釈で null になったセルまで落とすため、カラム名の行だけに掛ける。
         List<List<String>> lines = collector.getResult();
         if (lines.isEmpty()) {
             return null;
@@ -349,8 +356,6 @@ public class XlsParserAccessor {
      * 送信同期メッセージの本文（固定長ファイル）をグループ単位で収集する。
      * 本体の {@link GroupMessageParser} は結果を {@link MessagePool} に包み本文を取り出せないため、
      * 同じ構成で本文をそのまま返す。
-     *
-     * @see #readSendSyncMessages(String, String, String, DataType)
      */
     private static final class SendSyncBodyCollector extends GroupDataParsingTemplate<List<FixedLengthFile>> {
 

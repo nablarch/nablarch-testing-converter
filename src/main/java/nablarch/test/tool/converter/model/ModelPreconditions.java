@@ -86,11 +86,7 @@ final class ModelPreconditions {
     }
 
     /**
-     * リストが<b>1 件以上</b>であることを検査する。
-     *
-     * <p>
-     * フィールド 0 件のレコードレイアウトを拒否するために使う（理由は {@link RecordLayout} を参照）。
-     * </p>
+     * フィールド定義のリストが<b>1 件以上</b>であることを検査する。
      *
      * @param label 呼び出し側が例外メッセージに出す項目名
      * @param list  検査対象
@@ -192,7 +188,8 @@ final class ModelPreconditions {
      *
      * <p>
      * 大文字小文字の違いは、同一視する明文が無いため重複としない。
-     * テーブル系のカラム名には使わない（理由は {@link ColumnRowDataBlock} を参照）。
+     * テーブルのカラム名には使わない。仕様に適合する YAML からも重複したカラム名が作られるためである
+     * （{@link ColumnRowDataBlock}）。
      * </p>
      *
      * @param label 呼び出し側が例外メッセージに出す項目名

@@ -19,7 +19,6 @@ import org.snakeyaml.engine.v2.common.ScalarStyle;
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.yaml.YamlSection;
 import nablarch.test.tool.converter.TestDataFormatWriter;
-import nablarch.test.tool.converter.model.ColumnRowDataBlock;
 import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.ListMapBlock;
@@ -38,11 +37,6 @@ import nablarch.test.tool.converter.model.TestDataSection;
  * アンクォートの {@code null} とする。
  * </p>
  *
- * <p>
- * 本体の {@link YamlSection#dataTypeToSectionKey(DataType)} は messaging 系専用で全種別を網羅しないため、
- * セクションキーへの対応は本クラスが持つ。
- * </p>
- *
  * @author kiyobot
  */
 public final class YamlFormatWriter implements TestDataFormatWriter {
@@ -59,6 +53,8 @@ public final class YamlFormatWriter implements TestDataFormatWriter {
      * <p>
      * コンテナの各セクションを {@code <basePath>/<セクション名>.yaml}（UTF-8）へ書き出す。
      * </p>
+     *
+     * @throws UncheckedIOException ディレクトリの作成またはファイルの書き出しに失敗した場合
      */
     @Override
     public void write(TestDataContainer container, String basePath) {
@@ -205,12 +201,12 @@ public final class YamlFormatWriter implements TestDataFormatWriter {
 
     /**
      * テーブル／LIST_MAP の行を「カラム名→値」のマップ列として出力する。行が無ければ {@code rows: []} とする。
-     * キーを持たない行は読み戻せないため、{@link ColumnRowDataBlock} が生成時に拒否している。
      *
      * @param sb      出力先
      * @param parent  親エントリ
-     * @param columns カラム名（記述順）
-     * @param rows    行（カラムと同順）
+     * @param columns カラム名（記述順。{@code rows} が空でなければ 1 件以上）
+     * @param rows    行（カラムと同順。要素がカラムより少ない行は、足りない位置を {@code null} とする。
+     *                カラム数を超える要素は書き出さない）
      */
     private void emitMapRows(StringBuilder sb, YamlSeq parent, List<String> columns, List<List<String>> rows) {
         if (rows.isEmpty()) {
@@ -230,8 +226,7 @@ public final class YamlFormatWriter implements TestDataFormatWriter {
     /**
      * レコードレイアウト群を出力する。
      * <p>
-     * 空なら {@code records: []} とする。記法では 0 バイトの空ファイルをこの形で表す
-     * （メッセージ系はスキーマ上 1 件以上必須のため、空で来るのはファイル系だけである）。
+     * 空なら {@code records: []} とする。記法では 0 バイトの空ファイルをこの形で表す。
      * </p>
      *
      * @param sb      出力先
@@ -337,7 +332,7 @@ public final class YamlFormatWriter implements TestDataFormatWriter {
 
     /**
      * 値をダブルクォートで囲んだ YAML スカラへ整形する。{@code null} はアンクォートの {@code null}。
-     * クォートとエスケープは SnakeYAML Engine（YAML 1.2）に委譲する。
+     * エスケープは YAML 1.2 のダブルクォート形式に従う。
      *
      * @param value 値（{@code null} 可）
      * @return YAML スカラ文字列
@@ -377,6 +372,11 @@ public final class YamlFormatWriter implements TestDataFormatWriter {
 
     /**
      * {@link DataType} を YAML セクションキーへ写す。
+     *
+     * <p>
+     * {@code nablarch-testing-yaml} の {@link YamlSection#dataTypeToSectionKey(DataType)} はメッセージ系専用で
+     * 全種別を網羅しないため、対応を本クラスで持つ。
+     * </p>
      *
      * @param type データ種別
      * @return セクションキー

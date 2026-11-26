@@ -22,8 +22,13 @@ import java.util.List;
  */
 public final class RecordLayout {
 
+    /** レコード種別（省略時は {@code null}） */
     private final String recordType;
+
+    /** フィールド定義群（記述順） */
     private final List<FieldDef> fields;
+
+    /** データ行のリスト */
     private final List<List<String>> rows;
 
     /**
@@ -33,7 +38,8 @@ public final class RecordLayout {
      * @param fields     フィールド定義群（記述順。1 件以上）
      * @param rows       データ行のリスト（{@code null}・空文字・特殊記法を未加工で保持）
      * @throws IllegalArgumentException {@code fields} ／ {@code rows} かその要素が {@code null} の場合、
-     *                                  {@code fields} が空の場合、またはフィールド名称に重複がある場合
+     *                                  {@code fields} が空の場合、フィールド名称に重複がある場合、
+     *                                  またはデータ行の要素数がフィールド定義の件数を超える場合
      */
     public RecordLayout(String recordType, List<FieldDef> fields, List<List<String>> rows) {
         this.recordType = recordType;

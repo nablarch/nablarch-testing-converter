@@ -15,7 +15,7 @@ import java.util.Set;
  * {@link DataType#EXPECTED_REQUEST_BODY_MESSAGES}／{@link DataType#RESPONSE_HEADER_MESSAGES}／
  * {@link DataType#RESPONSE_BODY_MESSAGES} のいずれかで、それ以外は生成時に拒否する。
  * 識別子はメッセージ ID を保持する。ディレクティブ・FW 制御ヘッダフィールド・本文レコードレイアウト群を記述順で持つ。
- * FW 制御ヘッダを持つのは {@link DataType#MESSAGE} のみで、他は空 Map とする（仕様 MS-04）。
+ * FW 制御ヘッダを持つのは {@link DataType#MESSAGE} のみで、他は空 Map とする。
  * </p>
  *
  * <p>
@@ -40,8 +40,13 @@ public final class MessageDataBlock extends TestDataBlock {
             DataType.EXPECTED_REQUEST_HEADER_MESSAGES, DataType.EXPECTED_REQUEST_BODY_MESSAGES,
             DataType.RESPONSE_HEADER_MESSAGES, DataType.RESPONSE_BODY_MESSAGES);
 
+    /** ディレクティブ（記述順） */
     private final Map<String, String> directives;
+
+    /** FW 制御ヘッダフィールド（記述順） */
     private final Map<String, String> fwHeaderFields;
+
+    /** 本文レコードレイアウト群（記述順） */
     private final List<RecordLayout> records;
 
     /**
@@ -51,9 +56,15 @@ public final class MessageDataBlock extends TestDataBlock {
      * @param groupId        グループ ID（省略時は空文字）
      * @param identifier     メッセージ ID
      * @param directives     ディレクティブ（記述順を保つため挿入順を維持する Map を渡すこと）
-     * @param fwHeaderFields FW 制御ヘッダフィールド（記述順。FW ヘッダを読まない経路では空 Map）
+     * @param fwHeaderFields FW 制御ヘッダフィールド（記述順。{@link DataType#MESSAGE} 以外では空 Map を渡す）
      * @param records        本文レコードレイアウト群（記述順。1 件以上。0 件不可）
-     * @throws IllegalArgumentException {@code dataType} が電文系の 5 種でない場合、または {@code records} が 0 件の場合
+     * @throws IllegalArgumentException {@code dataType} が電文系の 5 種でない場合、
+     *                                  {@code groupId} ／ {@code identifier} が {@code null} の場合、
+     *                                  {@code directives} ／ {@code fwHeaderFields} かそのキー・値が
+     *                                  {@code null} の場合、
+     *                                  {@code records} かその要素が {@code null} の場合、
+     *                                  {@code records} が 0 件の場合、
+     *                                  またはフィールド長を持たないフィールド定義がある場合
      */
     public MessageDataBlock(DataType dataType, String groupId, String identifier,
                             Map<String, String> directives,
@@ -80,7 +91,7 @@ public final class MessageDataBlock extends TestDataBlock {
         return directives;
     }
 
-    /** @return FW 制御ヘッダフィールド（記述順。FW ヘッダを読まない経路では空 Map） */
+    /** @return FW 制御ヘッダフィールド（記述順。コンストラクタに渡した値） */
     public Map<String, String> getFwHeaderFields() {
         return fwHeaderFields;
     }

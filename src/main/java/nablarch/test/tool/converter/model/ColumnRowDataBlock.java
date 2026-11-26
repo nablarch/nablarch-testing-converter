@@ -19,13 +19,14 @@ import java.util.List;
  * <p>
  * カラム名 0 件で行を持つブロックは生成時に拒否する。カラム名の無い値はどちらの記法でも書けないためである
  * （YAML はカラム名を {@code rows:} の先頭要素のキーで決め、Excel ではデータ行がカラム名へ昇格して値が消える）。
- * セルを 1 つも持たない行も同じ理由で拒否する。
+ * カラム名 0 件のときは、セルを 1 つも持たない行も同じ理由で拒否する。
  * 「カラム名 0 件・行 0 件」は YAML の 0 件テーブルとして記法にあるため通す。
  * </p>
  *
  * <p>
  * {@code columnNames} の重複は拒否しない。本体 {@code TableData} がカラム名を大文字化するため、
- * {@code id} と {@code ID} を書いた仕様適合の YAML から重複したカラム名が実際に作られ、拒否すると変換できなくなるためである。
+ * {@code id} と {@code ID} を書いた仕様適合の YAML から重複したカラム名が実際に作られ、
+ * 拒否すると変換できなくなるためである。
  * この挙動は converter の外（nablarch-testing）に帰属する。
  * </p>
  *
@@ -36,7 +37,10 @@ import java.util.List;
 public abstract sealed class ColumnRowDataBlock extends TestDataBlock
         permits TableDataBlock, ListMapBlock {
 
+    /** カラム名リスト（マーカーカラムを含む。記述順） */
     private final List<String> columnNames;
+
+    /** データ行のリスト */
     private final List<List<String>> rows;
 
     /**

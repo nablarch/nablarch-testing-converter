@@ -37,6 +37,7 @@ import java.util.Set;
  *
  * <p>検証ルール:</p>
  * <ul>
+ *   <li><b>V-IO</b>：ファイルを読み込めること</li>
  *   <li><b>V-COL</b>：file 系・message 系の record_fragment で fields 件数と各 rows 配列長が一致すること</li>
  *   <li><b>V-DIR</b>：構造境界 — {@code fw_header} を持ちうるセクション（{@code messages} /
  *       {@code expected_request_*_messages}）の {@code fw_header} にディレクティブ名が混入していないこと</li>
@@ -50,8 +51,10 @@ import java.util.Set;
  */
 public class YamlTestDataValidator {
 
+    /** 検証に使う JSON スキーマのリソースパス。 */
     private static final String SCHEMA_RESOURCE = "/nablarch/test/ntf-testdata-yaml-schema.json";
 
+    /** 検証に使う JSON スキーマ。 */
     private static final JsonSchema JSON_SCHEMA;
 
     /** 解析済みの YAML（Map）を JSON スキーマ検証に渡す {@link JsonNode} へ変換するための ObjectMapper。 */
@@ -109,7 +112,8 @@ public class YamlTestDataValidator {
      * 指定ディレクトリ内の全 {@code *.yaml} を名前昇順で検証する。
      *
      * @param dirPath 検証対象の YAML ディレクトリ
-     * @return 検証エラーのリスト（エラーなしは空リスト）
+     * @return 検証エラーのリスト（エラーなしは空リスト。ディレクトリが存在しない場合と、
+     *         {@code *.yaml} が 1 つも無い場合も空リスト）
      */
     public List<ValidationError> validate(Path dirPath) {
         File[] yamlFiles = dirPath.toFile().listFiles(f -> f.getName().endsWith(".yaml"));
@@ -125,6 +129,13 @@ public class YamlTestDataValidator {
         return errors;
     }
 
+    /**
+     * YAML ファイル 1 つを検証する。読み込めない場合と YAML として解析できない場合は、そのエラーだけを返す。
+     *
+     * @param yamlFile 検証対象の YAML ファイル
+     * @param schema   検証に使う JSON スキーマ
+     * @return 検証エラーのリスト（エラーなしは空リスト）
+     */
     private List<ValidationError> validateFile(File yamlFile, JsonSchema schema) {
         String filePath = yamlFile.getAbsolutePath();
         List<ValidationError> errors = new ArrayList<>();
@@ -166,6 +177,13 @@ public class YamlTestDataValidator {
         return errors;
     }
 
+    /**
+     * スキーマでは表せない構造の検証（V-COL・V-DIR・V-FNAME・V-DKEY・V-COLCASE）を行う。
+     *
+     * @param filePath 検証対象ファイルの絶対パス
+     * @param yaml     トップレベル Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
+     */
     private List<ValidationError> validateStructure(String filePath, Map<String, Object> yaml) {
         List<ValidationError> errors = new ArrayList<>();
 
@@ -200,7 +218,14 @@ public class YamlTestDataValidator {
         return errors;
     }
 
-    /** V-COL: fields 件数と各 rows 配列長の一致を検証する。 */
+    /**
+     * V-COL: fields 件数と各 rows 配列長の一致を検証する。
+     *
+     * @param filePath    検証対象ファイルの絶対パス
+     * @param recLocation レコードの位置
+     * @param rec         レコード Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
+     */
     private List<ValidationError> validateColumnCount(String filePath, String recLocation, Map<String, Object> rec) {
         List<ValidationError> errors = new ArrayList<>();
         int fieldCount = castList(rec.get("fields")).size();
@@ -220,6 +245,11 @@ public class YamlTestDataValidator {
     /**
      * V-FNAME: 同一 record_fragment 内のフィールド名重複を検証する。
      * 同一名が N 回出現した場合は (N-1) 件のエラーを報告する。
+     *
+     * @param filePath    検証対象ファイルの絶対パス
+     * @param recLocation レコードの位置
+     * @param rec         レコード Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
      */
     private List<ValidationError> validateFieldNames(String filePath, String recLocation, Map<String, Object> rec) {
         List<ValidationError> errors = new ArrayList<>();
@@ -241,6 +271,11 @@ public class YamlTestDataValidator {
     /**
      * V-COLCASE: テーブルのカラム名が、大文字・小文字の違いだけで重複していないことを検証する。
      * 全行のキーを対象にし、重複する組ごとに 1 件を報告する。
+     *
+     * @param filePath      検証対象ファイルの絶対パス
+     * @param blockLocation ブロックの位置
+     * @param block         ブロック Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
      */
     private List<ValidationError> validateColumnNameCase(String filePath, String blockLocation,
                                                          Map<String, Object> block) {
@@ -262,7 +297,14 @@ public class YamlTestDataValidator {
         return errors;
     }
 
-    /** V-DKEY: directives のキーが {@link #KNOWN_DIRECTIVE_NAMES} に含まれることを検証する。 */
+    /**
+     * V-DKEY: directives のキーが {@link #KNOWN_DIRECTIVE_NAMES} に含まれることを検証する。
+     *
+     * @param filePath      検証対象ファイルの絶対パス
+     * @param blockLocation ブロックの位置
+     * @param block         ブロック Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
+     */
     private List<ValidationError> validateDirectiveKeys(String filePath, String blockLocation, Map<String, Object> block) {
         List<ValidationError> errors = new ArrayList<>();
         for (String key : castMap(block.get("directives")).keySet()) {
@@ -275,7 +317,14 @@ public class YamlTestDataValidator {
         return errors;
     }
 
-    /** V-DIR: 構造境界 — fw_header にディレクティブ名が含まれていないことを検証する。 */
+    /**
+     * V-DIR: 構造境界 — fw_header にディレクティブ名が含まれていないことを検証する。
+     *
+     * @param filePath      検証対象ファイルの絶対パス
+     * @param blockLocation ブロックの位置
+     * @param block         ブロック Map
+     * @return 検証エラーのリスト（エラーなしは空リスト）
+     */
     private List<ValidationError> validateFwHeader(String filePath, String blockLocation, Map<String, Object> block) {
         List<ValidationError> errors = new ArrayList<>();
         for (String key : castMap(block.get("fw_header")).keySet()) {
@@ -290,10 +339,12 @@ public class YamlTestDataValidator {
     }
 
     /**
-     * YAML テキストを解析しトップレベル Map を返す。Map でない場合は {@code null}。
+     * YAML テキストを解析しトップレベル Map を返す。
      * {@code nablarch-testing-yaml} と同じ読み込み設定（{@link YamlLoader#loadSettings()}）を使う。
      *
-     * @throws YamlEngineException 不正構文・キー重複
+     * @param yamlText YAML テキスト
+     * @return トップレベル Map。ルートが Map でない場合（空ファイルを含む）は {@code null}
+     * @throws YamlEngineException YAML として解析できない場合（不正構文・キー重複）
      */
     @SuppressWarnings("unchecked")
     private Map<String, Object> parseYaml(String yamlText) {
@@ -301,11 +352,23 @@ public class YamlTestDataValidator {
         return (loaded instanceof Map) ? (Map<String, Object>) loaded : null;
     }
 
+    /**
+     * List ならそのまま、それ以外は空リストを返す。
+     *
+     * @param obj 対象（{@code null} 可）
+     * @return List。{@code obj} が List でない場合は空リスト
+     */
     @SuppressWarnings("unchecked")
     private static List<Object> castList(Object obj) {
         return (obj instanceof List) ? (List<Object>) obj : Collections.emptyList();
     }
 
+    /**
+     * Map ならそのまま、それ以外は空 Map を返す。
+     *
+     * @param obj 対象（{@code null} 可）
+     * @return Map。{@code obj} が Map でない場合は空 Map
+     */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> castMap(Object obj) {
         return (obj instanceof Map) ? (Map<String, Object>) obj : Collections.emptyMap();
