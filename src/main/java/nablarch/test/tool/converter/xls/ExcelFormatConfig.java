@@ -190,6 +190,7 @@ public final class ExcelFormatConfig {
      *
      * @param maxColumnWidthChars 上限文字数（1 以上）
      * @return 差し替え済みコピー
+     * @throws IllegalArgumentException 上限文字数が 1 未満の場合
      */
     public ExcelFormatConfig withMaxColumnWidthChars(int maxColumnWidthChars) {
         return new ExcelFormatConfig(testShotsHeaderColorIndex, setupHeaderColorIndex,
@@ -242,6 +243,7 @@ public final class ExcelFormatConfig {
      *
      * @param blankRowsBetweenBlocks 空行数（0 以上）
      * @return 差し替え済みコピー
+     * @throws IllegalArgumentException 空行数が負の場合
      */
     public ExcelFormatConfig withBlankRowsBetweenBlocks(int blankRowsBetweenBlocks) {
         return new ExcelFormatConfig(testShotsHeaderColorIndex, setupHeaderColorIndex,

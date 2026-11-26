@@ -38,7 +38,7 @@ import nablarch.test.tool.converter.reader.FragmentView;
  * Excel（1 シート）を読み込み、中間モデル（{@link TestDataContainer}）へ写す IN リーダ。
  *
  * <p>
- * POI パース・構造解析は本体（{@link XlsParserAccessor}）へ委譲する。値は本体が解釈したあとの値を使うが、
+ * POI パース・構造解析は {@link XlsParserAccessor} を介して本体へ委譲する。値は本体が解釈したあとの値を使うが、
  * 本体が正規化してしまう箇所（長さ・型記法・レコード種別）だけは作成者の原文が要るため生行から復元する。
  * </p>
  *
@@ -58,14 +58,14 @@ public class XlsFormatReader implements TestDataFormatReader {
     private final XlsParserAccessor accessor;
 
     /**
-     * 本番用コンストラクタ。{@link PoiXlsReader} で実 Excel を読む。
+     * {@link PoiXlsReader} で Excel を読むアクセサを使って生成する。
      */
     public XlsFormatReader() {
         this(new XlsParserAccessor(new PoiXlsReader()));
     }
 
     /**
-     * アクセサを注入するコンストラクタ（主にテスト用）。
+     * アクセサを指定するコンストラクタ。
      *
      * @param accessor 本体再利用のためのアクセサ
      */
@@ -551,7 +551,11 @@ public class XlsFormatReader implements TestDataFormatReader {
     }
 
     /**
-     * 本体ディレクティブ値を、YAML へ書き出す表現へ逆正規化する。区切り文字以外はそのまま返す。
+     * 本体ディレクティブ値を、記法どおりの表現（中間モデルに持つ値）へ逆正規化する。区切り文字以外はそのまま返す。
+     *
+     * @param key   ディレクティブ名
+     * @param value 本体が解釈したあとのディレクティブ値
+     * @return 記法どおりの表現（中間モデルに持つ値）
      */
     private static String normalizeDirectiveValue(String key, String value) {
         if ("record-separator".equals(key) || "field-separator".equals(key)) {

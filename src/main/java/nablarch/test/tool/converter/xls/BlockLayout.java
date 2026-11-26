@@ -92,6 +92,8 @@ final class BlockLayout {
     }
 
     /**
+     * 指定行のセルを返す。
+     *
      * @param r 行番号
      * @return 当該行のセル
      */
@@ -100,6 +102,8 @@ final class BlockLayout {
     }
 
     /**
+     * 指定行の種別を返す。
+     *
      * @param r 行番号
      * @return 当該行の種別
      */
@@ -108,6 +112,8 @@ final class BlockLayout {
     }
 
     /**
+     * 指定列がマーカーカラムかを判定する。
+     *
      * @param column 列番号
      * @return マーカーカラムなら真
      */

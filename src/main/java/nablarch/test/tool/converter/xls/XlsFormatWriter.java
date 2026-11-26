@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import nablarch.test.core.reader.DataType;
 import nablarch.test.tool.converter.TestDataFormatWriter;
 import nablarch.test.tool.converter.model.ColumnRowDataBlock;
 import nablarch.test.tool.converter.model.FieldDef;
@@ -391,7 +390,8 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     // ------------------------------------------------------------------------
 
     /**
-     * 版面をシートへ描画する。ブロックを矩形に整え（不足セルは空文字で補填）、外枠罫線・背景色・列幅を付す。
+     * 版面をシートへ描画する。識別行とキー値行を除き、ブロックを矩形に整える（不足セルは空文字で補填）。
+     * 罫線（設定により、ブロックの外枠とセル間の内部グリッド線）と背景色を付け、列幅の集計に各セルの文字数を渡す。
      *
      * @param sheet    出力先シート
      * @param startRow 開始行
@@ -418,7 +418,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
             Row row = sheet.createRow(startRow + r);
             List<String> cells = layout.row(r);
             RowKind kind = layout.kind(r);
-            // 空セルを作ると隣列へのはみ出し表示が Excel に塞がれるため、値を持つセルのみ作成する。
+            // 識別行とキー値行は、書く列だけにセルを作る。空セルを作ると、隣の列へのはみ出し表示を Excel が塞ぐため。
             if (kind == RowKind.META) {
                 for (int c = 0; c < cells.size(); c++) {
                     String value = cells.get(c);
