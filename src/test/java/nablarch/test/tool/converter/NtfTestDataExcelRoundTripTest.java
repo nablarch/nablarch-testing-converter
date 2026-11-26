@@ -70,6 +70,17 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  * 参照先の元のブック（{@code .xls}）を置けない。これらのブロックは、往復した Excel の側だけが、登録した例外に
  * 当たる例外になることを確かめる。中身は、変換ツールで読む比べ方で、記法のまま比べる。
  * </p>
+ *
+ * <p>
+ * 次の 2 つは、どちらの比べ方でも見つけられないので、単体テストで確かめる。
+ * </p>
+ * <ul>
+ *   <li>{@code //} で始まる値の書き方（Excel ではコメントと区別するため引用符で囲む）。本体のテストデータの写しに、
+ *       {@code //} で始まる値が無いためである。{@code XlsNotationSymmetryTest} が確かめる。</li>
+ *   <li>YAML→Excel で、データタイプ・グループ ID の組ごとにまとめるブロックの範囲（{@code LIST_MAP}・
+ *       {@code MESSAGE} はまとめない）。まとめても本体の読む値が変わらないためである。
+ *       {@code XlsFormatWriterTest} の {@code ordersBlocksSoThatFrameworkReadsAll} が確かめる。</li>
+ * </ul>
  */
 @RunWith(Parameterized.class)
 public class NtfTestDataExcelRoundTripTest {

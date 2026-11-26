@@ -51,6 +51,14 @@ import nablarch.test.tool.converter.yaml.YamlFormatReader;
  * 書き出しが同じ間違いをした場合は、この比べ方では見逃す。本体の YAML 用のパーサで読む比べ方は、その間違いを
  * 見つけるためにある。
  * </p>
+ *
+ * <p>
+ * このテストで確かめられるのは、写しの YAML にある形だけである。写しにあるのは、テーブル（{@code setup_tables}）・
+ * {@code LIST_MAP}（{@code list_maps}）・可変長のファイル（{@code expected_files}）だけである。固定長のファイル・
+ * 電文・FW 制御ヘッダなどは、{@link NtfTestDataExcelRoundTripTest} が確かめる。1 つのグループで固定長・可変長・
+ * 固定長のようにファイルが挟まって並ぶ形は、YAML でしか書けないので、{@code XlsFormatWriterTest} の
+ * {@code interleavedFileBlocksOfSameGroupAreAllReadByFramework} が確かめる。
+ * </p>
  */
 @RunWith(Parameterized.class)
 public class GuideSampleYamlRoundTripTest {
