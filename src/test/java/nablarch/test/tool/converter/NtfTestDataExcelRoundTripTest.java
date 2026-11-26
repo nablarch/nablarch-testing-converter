@@ -3,13 +3,11 @@ package nablarch.test.tool.converter;
 import static org.hamcrest.CoreMatchers.is;
 import static org.junit.Assert.assertThat;
 
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -29,12 +27,10 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
 import nablarch.core.repository.SystemRepository;
-import nablarch.test.core.reader.DataType;
 import nablarch.test.tool.converter.NtfTestData.RegisteredBlock;
 import nablarch.test.tool.converter.NtfTestData.UnconvertibleSheet;
 import nablarch.test.tool.converter.ParserComparison.Block;
 import nablarch.test.tool.converter.ParserComparison.Expectation;
-import nablarch.test.tool.converter.ParserComparison.Failure;
 import nablarch.test.tool.converter.ParserComparison.Side;
 import nablarch.test.tool.converter.xls.XlsFormatReader;
 
@@ -64,11 +60,9 @@ import nablarch.test.tool.converter.xls.XlsFormatReader;
  *
  * <p>
  * 本体のパーサで読む比べ方では、ブック自身を {@code ${binaryFile:相対パス}} で参照するブロック
- * （{@link #SELF_REFERENCING_BLOCKS}）は、往復した Excel の側で例外になる。本体は、参照先を読み込み元の
- * ディレクトリを起点に探す。また、テストデータのブックを読むとき、同じディレクトリに同じ名前の {@code .xls} と
- * {@code .xlsx} があれば {@code .xls} を読む。そのため、往復した Excel（{@code .xlsx}）のディレクトリには、
- * 参照先の元のブック（{@code .xls}）を置けない。これらのブロックは、往復した Excel の側だけが、登録した例外に
- * 当たる例外になることを確かめる。中身は、変換ツールで読む比べ方で、記法のまま比べる。
+ * （{@link NtfTestData#selfReferencingBlocks}）は、往復した Excel の側で例外になる（理由は {@link NtfTestData}）。
+ * これらのブロックは、往復した Excel の側だけが、登録した例外に当たる例外になることを確かめる。中身は、
+ * 変換ツールで読む比べ方で、記法のまま比べる。
  * </p>
  *
  * <p>
@@ -94,33 +88,6 @@ public class NtfTestDataExcelRoundTripTest {
     @Parameters(name = "{0}")
     public static List<Object[]> books() throws IOException {
         return NtfTestData.books().stream().map(p -> new Object[] {p}).collect(Collectors.toList());
-    }
-
-    /** ブック自身を参照するブロックの、往復した Excel の側で期待する例外 */
-    private static final Failure SELF_REFERENCE_FAILURE =
-            new Failure(FileNotFoundException.class, "BasicTestDataParserTest.xls");
-
-    /**
-     * ブック自身を {@code ${binaryFile:相対パス}} で参照するブロック（ブックの、{@value NtfTestData#DIR} からの
-     * 相対パス → リソース名 → ブロック）。本体のパーサは、ブロックを探す前に、シートのすべての行の記法を解釈する
-     * ので、参照するセルが 1 つでもあるシートでは、すべてのブロックが例外になる。そのため、参照するセルのある
-     * シートの、すべてのブロックを登録する。
-     */
-    static final Map<String, Map<String, List<Block>>> SELF_REFERENCING_BLOCKS = new HashMap<>();
-
-    static {
-        Map<String, List<Block>> basic = new LinkedHashMap<>();
-        basic.put("BasicTestDataParserTest/withoutGroupId", Arrays.asList(
-                new Block(DataType.SETUP_TABLE_DATA, "", ""),
-                new Block(DataType.EXPECTED_TABLE_DATA, "", "")));
-        basic.put("BasicTestDataParserTest/withGroupId", Arrays.asList(
-                new Block(DataType.SETUP_TABLE_DATA, "case01", ""),
-                new Block(DataType.SETUP_TABLE_DATA, "case02", ""),
-                new Block(DataType.EXPECTED_TABLE_DATA, "case01", ""),
-                new Block(DataType.EXPECTED_TABLE_DATA, "case02", "")));
-        basic.put("BasicTestDataParserTest/convertedValues", Collections.singletonList(
-                new Block(DataType.LIST_MAP, "", "expectedUgroup")));
-        SELF_REFERENCING_BLOCKS.put("java/nablarch/test/core/reader/BasicTestDataParserTest.xls", basic);
     }
 
     /** 一時ディレクトリ */
@@ -204,15 +171,14 @@ public class NtfTestDataExcelRoundTripTest {
                 ParserComparison::excelParserKeepingCharacterNotation, originalKeepingNotation.toString());
         Side returnedKeeping = new Side("往復した Excel（文字列を作る記法を解釈しない）",
                 ParserComparison::excelParserKeepingCharacterNotation, roundTripKeepingNotation.toString());
-        Map<String, List<Block>> selfReferencing =
-                SELF_REFERENCING_BLOCKS.getOrDefault(bookPath, Collections.<String, List<Block>>emptyMap());
+        Map<String, List<Block>> selfReferencing = NtfTestData.selfReferencingBlocks(bookPath);
         List<String> differences = new ArrayList<>();
         Map<String, Set<Block>> comparedBlocks = new HashMap<>();
         for (String sheet : roundTrip.converted) {
             String resource = roundTrip.bookName + "/" + sheet;
             Map<Block, Expectation> registered = NtfTestData.ofSheet(roundTrip.compared, resource);
             for (Block block : selfReferencing.getOrDefault(resource, Collections.<Block>emptyList())) {
-                if (registered.put(block, Expectation.onlyRightFails(SELF_REFERENCE_FAILURE)) != null) {
+                if (registered.put(block, NtfTestData.selfReferenceExpectation()) != null) {
                     differences.add("ブック自身を参照するとして登録したブロックに、ほかの期待も登録している: "
                             + resource + " " + block);
                 }

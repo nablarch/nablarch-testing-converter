@@ -59,9 +59,11 @@ done
 
 - 上の「写し元のコミット」を更新する。
 - `NtfTestDataExcelToYamlTest` が `${binaryFile:...}` の参照先が見つからずに失敗した場合は、参照先のファイルも同じ相対パスで写す。
-- 次の場合も、`NtfTestDataExcelToYamlTest` か `NtfTestDataRegistrationTest` が失敗する。その場合は、`NtfTestData` の `UNCONVERTIBLE_SHEETS`（変換ツールが読めないシート）と `BLOCKS`（期待を登録したブロック）の登録を見直す。
+- 次の場合も、`NtfTestDataExcelToYamlTest`・`NtfTestDataExcelRoundTripTest`・`NtfTestDataRegistrationTest` のどれかが失敗する。その場合は、`NtfTestData` の `UNCONVERTIBLE_SHEETS`（変換ツールが読めないシート）・`BLOCKS`（期待を登録したブロック）・`SELF_REFERENCING_BLOCKS`（ブック自身を参照するブロック）の登録を見直す。
   - 変換ツールが読めないシートとして登録したシートが、変換ツールで読めるようになった、または別の例外になった。または、Excel 用のパーサで読んで、登録した例外になるブロックが無くなった。
   - 期待を登録したブロックが、期待どおりにならなくなった（例外にならなくなった、根本の原因の型やメッセージが変わった、行を消すものとして登録したブロックを、変換ツールで元のブックから読めるようになった、など）。
+  - ブック自身を参照するとして登録したブロックが、往復した Excel の側で登録した例外にならなくなった。
+  - 新しく写したブックに、ブック自身を `${binaryFile:...}` で参照するシートがある（登録の無いブロックが、往復した Excel の側だけで例外になる）。そのシートのブロックを `SELF_REFERENCING_BLOCKS` に足す。往復した Excel の側で期待する例外（`SELF_REFERENCE_FAILURE`）は、今は `BasicTestDataParserTest.xls` のブック名で決め打ちしているので、ブックごとに持つ形に変える。
   - 登録したブック・シート・ブロックが、写しから無くなった。
   - 登録の無いブロックで、両方のパーサの戻り値がどちらも空になった（空であることが正しい場合は、空で一致するものとして登録する）。
 

@@ -12,9 +12,8 @@ import java.util.Map;
 import org.junit.Test;
 
 /**
- * 全件の比較で特別に扱うものの登録（{@link NtfTestData} と、{@link NtfTestDataExcelRoundTripTest} の
- * {@code SELF_REFERENCING_BLOCKS}）が、本体のテストデータの写しにあるブックを指していることを確かめる。あわせて、
- * 写しに、拡張子だけが違う同じ名前のブックが無いことを確かめる。
+ * 全件の比較で特別に扱うものの登録（{@link NtfTestData}）が、本体のテストデータの写しにあるブックを指していることを
+ * 確かめる。あわせて、写しに、拡張子だけが違う同じ名前のブックが無いことを確かめる。
  *
  * <p>
  * 登録したシートとブロックは、ブックごとのテスト（{@link NtfTestDataExcelToYamlTest}・
@@ -25,7 +24,8 @@ import org.junit.Test;
 public class NtfTestDataRegistrationTest {
 
     /**
-     * Given: {@link NtfTestData} の登録（変換ツールが読めないシートと、期待を登録したブロック）。
+     * Given: {@link NtfTestData} の登録（変換ツールが読めないシート、期待を登録したブロック、ブック自身を参照する
+     *        ブロック）。
      * When : 登録のあるブックを、写しにあるブックと比べる。
      * Then : 登録のあるブックは、どれも写しにある。
      *
@@ -41,27 +41,6 @@ public class NtfTestDataRegistrationTest {
 
         // Then
         assertThat("登録したが、写しに無いブック", registered, is(Collections.<String>emptyList()));
-    }
-
-    /**
-     * Given: ブック自身を参照するブロックの登録（{@link NtfTestDataExcelRoundTripTest} の
-     *        {@code SELF_REFERENCING_BLOCKS}）。
-     * When : 登録のあるブックを、写しにあるブックと比べる。
-     * Then : 登録のあるブックは、どれも写しにある。
-     *
-     * @throws Exception 予期しない例外
-     */
-    @Test
-    public void selfReferencingBooksExistInCopy() throws Exception {
-        // Given
-        List<String> registered = new ArrayList<>(NtfTestDataExcelRoundTripTest.SELF_REFERENCING_BLOCKS.keySet());
-
-        // When
-        registered.removeAll(NtfTestData.books());
-
-        // Then
-        assertThat("ブック自身を参照するとして登録したが、写しに無いブック", registered,
-                is(Collections.<String>emptyList()));
     }
 
     /**

@@ -1,5 +1,6 @@
 package nablarch.test.tool.converter;
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -8,8 +9,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,6 +26,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
 
+import nablarch.test.core.reader.DataType;
 import nablarch.test.tool.converter.ParserComparison.Block;
 import nablarch.test.tool.converter.ParserComparison.Expectation;
 import nablarch.test.tool.converter.ParserComparison.Failure;
@@ -32,8 +36,32 @@ import nablarch.test.tool.converter.ParserComparison.Failure;
  *
  * <p>
  * 本体のテストデータの写しを {@value #DIR} に置く（写し元と写し直す手順は README の「NTF 本体のテストデータの写し」）。
- * 特別に扱うものは、変換ツールが読めないシートと、期待を登録したブロックである。どちらも、ブックの、
- * {@value #DIR} からの相対パスごとに登録する。
+ * 特別に扱うものは次の 3 つで、どれも、ブックの、{@value #DIR} からの相対パスごとに登録する。全件の比較の登録は、
+ * ここだけに置く（Excel→YAML の比較と、Excel→YAML→Excel の往復の比較で、別々に持たない）。
+ * </p>
+ * <ul>
+ *   <li>変換ツールが読めないシート（{@link #unconvertibleSheets}）。どちらの比較でも使う。</li>
+ *   <li>期待を登録したブロック（{@link #blocks}）。どちらの比較でも使う。</li>
+ *   <li>ブック自身を参照するブロック（{@link #selfReferencingBlocks}）。往復の比較のうち、本体の Excel 用の
+ *       パーサで読む比べ方だけで使う。</li>
+ * </ul>
+ * <p>
+ * 登録する理由は、次の 3 つに分かれる。
+ * </p>
+ * <ul>
+ *   <li>本体の異常系のテストのデータで、本体のパーサも例外になるもの: 変換ツールが読めないシートの
+ *       {@code test*DuplicateName}、期待を登録したブロックの {@code RM11AC0206}・{@code RM11AC0207}・
+ *       {@code RM11AC0297}。{@code RM11AC0206}・{@code RM11AC0207} の本体のテストが確かめるのは応答の本文の異常で、
+ *       例外になる要求電文の本文は、それに付いているデータである。</li>
+ *   <li>比べる環境の都合: 変換ツールが読めないシートの {@code MessageParserTest} の 2 シート（この比較では、本体の
+ *       テスト専用の設定を読み込まない）と、ブック自身を参照するブロック（往復した Excel のディレクトリに、参照先の
+ *       元のブックを置けない）。</li>
+ *   <li>空であることが正しいブロック: 期待を登録したブロックの、データの行が 0 件の {@code LIST_MAP}（両方の
+ *       パーサの戻り値が空で一致する）。</li>
+ * </ul>
+ * <p>
+ * YAML 形式と Excel 形式の書き方の違い（ブロックの並び、行が 0 件のテーブル・{@code LIST_MAP} のカラム名など）は、
+ * 登録ではなく、比べ方の中でそろえる（{@link ModelDump}、{@link ParserComparison}）。
  * </p>
  */
 final class NtfTestData {
@@ -106,6 +134,43 @@ final class NtfTestData {
                 "AbstractHttpRequestTestTemplateTest/testGetEmptyTestCase", "LIST_MAP=testCases");
         bothEmpty("java/nablarch/test/core/http/HttpRequestTestSupportTest.xls",
                 "HttpRequestTestSupportTest/testAssertObjectPropertyEquals2", "LIST_MAP=nullValue");
+    }
+
+    /**
+     * ブック自身を参照するブロックの、往復した Excel の側で期待する例外。メッセージはブック名で決め打ちしている
+     * （今の登録は {@code BasicTestDataParserTest.xls} だけ。ほかのブックを登録するときは、ブックごとに持つ形にする）。
+     */
+    private static final Failure SELF_REFERENCE_FAILURE =
+            new Failure(FileNotFoundException.class, "BasicTestDataParserTest.xls");
+
+    /**
+     * ブック自身を {@code ${binaryFile:相対パス}} で参照するブロック（ブックの、{@value #DIR} からの相対パス →
+     * リソース名 → ブロック）。
+     *
+     * <p>
+     * 往復の比較のうち、本体の Excel 用のパーサで読む比べ方では、これらのブロックは、往復した Excel の側で例外になる。
+     * 本体は、参照先を読み込み元のディレクトリを起点に探す。また、テストデータのブックを読むとき、同じディレクトリに
+     * 同じ名前の {@code .xls} と {@code .xlsx} があれば {@code .xls} を読む。そのため、往復した Excel
+     * （{@code .xlsx}）のディレクトリには、参照先の元のブック（{@code .xls}）を置けない。本体のパーサは、ブロックを
+     * 探す前に、シートのすべての行の記法を解釈するので、参照するセルが 1 つでもあるシートでは、すべてのブロックが
+     * 例外になる。そのため、参照するセルのあるシートの、すべてのブロックを登録する。
+     * </p>
+     */
+    private static final Map<String, Map<String, List<Block>>> SELF_REFERENCING_BLOCKS = new HashMap<>();
+
+    static {
+        Map<String, List<Block>> basic = new LinkedHashMap<>();
+        basic.put("BasicTestDataParserTest/withoutGroupId", Collections.unmodifiableList(Arrays.asList(
+                new Block(DataType.SETUP_TABLE_DATA, "", ""),
+                new Block(DataType.EXPECTED_TABLE_DATA, "", ""))));
+        basic.put("BasicTestDataParserTest/withGroupId", Collections.unmodifiableList(Arrays.asList(
+                new Block(DataType.SETUP_TABLE_DATA, "case01", ""),
+                new Block(DataType.SETUP_TABLE_DATA, "case02", ""),
+                new Block(DataType.EXPECTED_TABLE_DATA, "case01", ""),
+                new Block(DataType.EXPECTED_TABLE_DATA, "case02", ""))));
+        basic.put("BasicTestDataParserTest/convertedValues", Collections.singletonList(
+                new Block(DataType.LIST_MAP, "", "expectedUgroup")));
+        SELF_REFERENCING_BLOCKS.put("java/nablarch/test/core/reader/BasicTestDataParserTest.xls", basic);
     }
 
     /** インスタンス化させない。 */
@@ -328,13 +393,35 @@ final class NtfTestData {
     }
 
     /**
-     * 登録のあるブックを返す（変換ツールが読めないシートか、期待を登録したブロックのあるブック）。
+     * ブックの、ブック自身を参照するブロックの登録を返す（{@link #SELF_REFERENCING_BLOCKS}）。
+     *
+     * @param book ブックの、{@value #DIR} からの相対パス
+     * @return リソース名 → ブロック（無い場合は空）
+     */
+    static Map<String, List<Block>> selfReferencingBlocks(String book) {
+        return Collections.unmodifiableMap(
+                SELF_REFERENCING_BLOCKS.getOrDefault(book, Collections.<String, List<Block>>emptyMap()));
+    }
+
+    /**
+     * ブック自身を参照するブロックの期待を返す。往復した Excel の側だけが、参照先の無い例外になる。
+     *
+     * @return 期待（元の Excel の側を左、往復した Excel の側を右に置いて比べる）
+     */
+    static Expectation selfReferenceExpectation() {
+        return Expectation.onlyRightFails(SELF_REFERENCE_FAILURE);
+    }
+
+    /**
+     * 登録のあるブックを返す（変換ツールが読めないシート、期待を登録したブロック、ブック自身を参照するブロックの
+     * どれかがあるブック）。
      *
      * @return ブックの、{@value #DIR} からの相対パス
      */
     static Set<String> registeredBooks() {
         Set<String> books = new TreeSet<>(UNCONVERTIBLE_SHEETS.keySet());
         books.addAll(BLOCKS.keySet());
+        books.addAll(SELF_REFERENCING_BLOCKS.keySet());
         return books;
     }
 
