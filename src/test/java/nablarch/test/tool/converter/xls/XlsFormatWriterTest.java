@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import nablarch.test.core.file.DataFile;
 import nablarch.test.core.file.FixedLengthFile;
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.reader.FrameworkOracle;
@@ -553,6 +554,128 @@ public class XlsFormatWriterTest {
 
         // Then
         assertThat(FrameworkReadDump.files(bodies), is("msg1 [[code]] [[]]\n"));
+    }
+
+    /**
+     * Given: 同じグループ（A）に、固定長（f.dat）・可変長（v.csv）・固定長（g.dat）の順に並んだファイル（YAML 形式では
+     *        1 つのセクションに書ける並び）。
+     * When : 実 {@code .xlsx} へ書き出し、本体の Excel 用のパーサで読む。
+     * Then : 3 つのファイルがすべて読まれる（固定長のファイルの間に可変長のファイルが挟まると、本体は後ろの g.dat を
+     *        読まないので、書き出すときに固定長のファイルをまとめる）。
+     */
+    @Test
+    public void interleavedFileBlocksOfSameGroupAreAllReadByFramework() {
+        // Given
+        TestDataBlock f = fileBlock(DataType.SETUP_FIXED, "f.dat", "1");
+        TestDataBlock v = fileBlock(DataType.SETUP_VARIABLE, "v.csv", null);
+        TestDataBlock g = fileBlock(DataType.SETUP_FIXED, "g.dat", "1");
+        String dir = folder.getRoot().getAbsolutePath();
+
+        // When
+        new XlsFormatWriter().write(container("book", "sheet", f, v, g), dir);
+
+        // Then
+        assertThat(paths(FrameworkOracle.files(dir, "book/sheet", "[A]", DataType.SETUP_FIXED)),
+                is(Arrays.asList("f.dat", "g.dat")));
+        assertThat(paths(FrameworkOracle.files(dir, "book/sheet", "[A]", DataType.SETUP_VARIABLE)),
+                is(Collections.singletonList("v.csv")));
+    }
+
+    /**
+     * Given: 次の順に並んだブロック（[ ] の中はグループ ID、（ ）の中は識別子。[ ] の無いものはグループ ID が空）。
+     *        LIST_MAP（l1）・SETUP_TABLE_DATA[A]（T1）・MESSAGE（m1）・EXPECTED_REQUEST_BODY_MESSAGES[A]（r1）・
+     *        SETUP_TABLE_DATA[B]（T2）・SETUP_TABLE_DATA[A]（T3）・LIST_MAP（l2）・
+     *        EXPECTED_REQUEST_BODY_MESSAGES[A]（r2）・MESSAGE（m2）。
+     * When : 本体が Excel からすべて読める順に並べ直す（{@link XlsFormatWriter#inReadableOrder}）。
+     * Then : テーブルと同期応答メッセージ送信の電文は、データタイプ・グループ ID の組ごとに、組が最初に出てきた位置に
+     *        まとまる。LIST_MAP と MESSAGE は、まとまらず、ほかのブロックとの前後が変わらない
+     *        （l1・T1・T3・m1・r1・r2・T2・l2・m2）。
+     */
+    @Test
+    public void ordersBlocksSoThatFrameworkReadsAll() {
+        // Given
+        TestDataBlock l1 = listMapBlock("l1");
+        TestDataBlock t1 = tableBlock("A", "T1");
+        TestDataBlock m1 = messageBlock(DataType.MESSAGE, "", "m1");
+        TestDataBlock r1 = messageBlock(DataType.EXPECTED_REQUEST_BODY_MESSAGES, "A", "r1");
+        TestDataBlock t2 = tableBlock("B", "T2");
+        TestDataBlock t3 = tableBlock("A", "T3");
+        TestDataBlock l2 = listMapBlock("l2");
+        TestDataBlock r2 = messageBlock(DataType.EXPECTED_REQUEST_BODY_MESSAGES, "A", "r2");
+        TestDataBlock m2 = messageBlock(DataType.MESSAGE, "", "m2");
+
+        // When
+        List<TestDataBlock> ordered =
+                XlsFormatWriter.inReadableOrder(Arrays.asList(l1, t1, m1, r1, t2, t3, l2, r2, m2));
+
+        // Then
+        assertThat(ordered, is(Arrays.asList(l1, t1, t3, m1, r1, r2, t2, l2, m2)));
+    }
+
+    /**
+     * 1 カラム・1 行の {@code LIST_MAP} を作る。
+     *
+     * @param id 識別子
+     * @return {@code LIST_MAP} のブロック
+     */
+    private static ListMapBlock listMapBlock(String id) {
+        return new ListMapBlock("", id, Collections.singletonList("c"), Collections.singletonList(row("1")));
+    }
+
+    /**
+     * 1 フィールド・1 行の電文を作る。
+     *
+     * @param type    データタイプ（電文）
+     * @param groupId グループ ID
+     * @param id      識別子
+     * @return 電文のブロック
+     */
+    private static MessageDataBlock messageBlock(DataType type, String groupId, String id) {
+        return new MessageDataBlock(type, groupId, id, map(), map(), Collections.singletonList(new RecordLayout("data",
+                Collections.singletonList(new FieldDef("f", "半角", "1")), Collections.singletonList(row("x")))));
+    }
+
+    /**
+     * グループ A の、1 フィールド・1 行のファイルを作る。
+     *
+     * @param type   データタイプ（ファイル）
+     * @param path   ファイルパス
+     * @param length フィールドの長さ（可変長は {@code null}）
+     * @return ファイルのブロック
+     */
+    private static FileDataBlock fileBlock(DataType type, String path, String length) {
+        Map<String, String> directives = length == null
+                ? map("text-encoding", "UTF-8", "record-separator", "LF", "field-separator", ",",
+                        "quoting-delimiter", "\"")
+                : map("text-encoding", "UTF-8", "record-separator", "LF");
+        return new FileDataBlock(type, "A", path, directives, Collections.singletonList(new RecordLayout("data",
+                Collections.singletonList(new FieldDef("a", "半角", length)), Collections.singletonList(row("1")))));
+    }
+
+    /**
+     * 1 カラム・1 行のテーブルを作る。
+     *
+     * @param groupId グループ ID
+     * @param table   テーブル名
+     * @return テーブルのブロック
+     */
+    private static TableDataBlock tableBlock(String groupId, String table) {
+        return new TableDataBlock(DataType.SETUP_TABLE_DATA, groupId, table, Collections.singletonList("ID"),
+                Collections.singletonList(row("1")));
+    }
+
+    /**
+     * 本体が読んだファイルのパスを返す。
+     *
+     * @param files 本体が読んだファイル
+     * @return パス
+     */
+    private static List<String> paths(List<? extends DataFile> files) {
+        List<String> paths = new ArrayList<>();
+        for (DataFile file : files) {
+            paths.add(file.getPath());
+        }
+        return paths;
     }
 
     /**

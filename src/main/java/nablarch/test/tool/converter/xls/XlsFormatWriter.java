@@ -9,6 +9,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +20,7 @@ import nablarch.test.tool.converter.model.FieldDef;
 import nablarch.test.tool.converter.model.FileDataBlock;
 import nablarch.test.tool.converter.model.MessageDataBlock;
 import nablarch.test.tool.converter.model.RecordLayout;
+import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
@@ -146,7 +148,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     }
 
     /**
-     * 1 セクションを 1 シートへ書き出す。
+     * 1 セクションを 1 シートへ書き出す。ブロックは {@link #inReadableOrder} の順に書く。
      *
      * @param sheet   出力先シート
      * @param section セクション
@@ -156,7 +158,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
         WidthTracker widths = new WidthTracker(config.getMaxColumnWidthChars());
         int rowNum = 0;
         boolean first = true;
-        for (TestDataBlock block : section.getBlocks()) {
+        for (TestDataBlock block : inReadableOrder(section.getBlocks())) {
             if (!first) {
                 rowNum += config.getBlankRowsBetweenBlocks();
             }
@@ -166,6 +168,48 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
         if (config.isAutoColumnWidth()) {
             widths.applyTo(sheet);
         }
+    }
+
+    /**
+     * ブロックを、本体が Excel からすべて読める順に並べ直す。
+     *
+     * <p>
+     * 本体は、テーブル・ファイル・同期応答メッセージ送信の電文を、データタイプとグループ ID ごとにまとめて読む。
+     * そのとき、同じデータタイプ・同じグループ ID のブロックの間に別のブロックが挟まっていると、後ろのブロックを
+     * 読まない。YAML 形式では、1 つのセクションに固定長と可変長のファイルを混ぜて書けるので、そのまま書くと
+     * 挟まることがある（例: 同じグループの固定長・可変長・固定長）。そこで、テーブル・ファイル・同期応答メッセージ
+     * 送信の電文は、データタイプとグループ ID の組ごとに、組が最初に出てきた位置にまとめる（組の中の並びは変えない）。
+     * {@code LIST_MAP} と {@code MESSAGE} は、本体が識別子ごとに 1 つずつ読むので、まとめず、ほかのブロックとの
+     * 前後を変えない。本体はブロックをデータタイプ・グループ ID・識別子で探すので、並べ直しても読む値は変わらない。
+     * </p>
+     *
+     * @param blocks セクションのブロック（書かれた順）
+     * @return 並べ直したブロック
+     */
+    static List<TestDataBlock> inReadableOrder(List<TestDataBlock> blocks) {
+        Map<Object, List<TestDataBlock>> groups = new LinkedHashMap<>();
+        for (TestDataBlock block : blocks) {
+            Object key = isReadByGroup(block)
+                    ? Arrays.<Object>asList(block.getDataType(), block.getGroupId()) : new Object();
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(block);
+        }
+        List<TestDataBlock> ordered = new ArrayList<>(blocks.size());
+        for (List<TestDataBlock> group : groups.values()) {
+            ordered.addAll(group);
+        }
+        return ordered;
+    }
+
+    /**
+     * 本体がデータタイプとグループ ID ごとにまとめて読むブロック（テーブル・ファイル・同期応答メッセージ送信の
+     * 電文）かを判定する。
+     *
+     * @param block ブロック
+     * @return まとめて読むブロックなら真
+     */
+    private static boolean isReadByGroup(TestDataBlock block) {
+        return block instanceof TableDataBlock || block instanceof FileDataBlock
+                || XlsDataTypeUtil.isSendSyncType(block.getDataType());
     }
 
     // ------------------------------------------------------------------------
