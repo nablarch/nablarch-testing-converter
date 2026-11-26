@@ -43,36 +43,34 @@ import org.junit.rules.TemporaryFolder;
  * <p>
  * 対象はデータタイプ 2 件（{@code EXPECTED_FIXED}／{@code SETUP_VARIABLE}）・中間モデルのフィールド 2 件
  * （{@code sections} 空・複数／{@code FileDataBlock.records} 空）・件数 2 件
- * （コンテナ内セクション数 1 件・複数）である。セクション数 1 件は、出力ファイルの件数を見るアサートが
- * YAML の書き出しのテスト全体で複数件側の 1 か所しか無かったため足した。
+ * （コンテナ内セクション数 1 件・複数）である。
  * </p>
  *
  * <p>
  * <b>送信同期 3 種（{@code EXPECTED_REQUEST_BODY_MESSAGES}／{@code RESPONSE_HEADER_MESSAGES}／
- * {@code RESPONSE_BODY_MESSAGES}）のセクションキーは、既存テストが担保しているように見えて実際には
- * 固定されていなかったため、3 件を追加した。</b>
- * あわせて、YAML の特殊文字を含むキーが囲まれて書かれることを確かめる 1 件を、値 {@code "true"}／{@code "2026-08-07"} の記法を
- * {@code YamlFormatWriter#emitMap} 経路でも観測するため 1 件を追加した。経緯は各メソッドの Javadoc にある。
+ * {@code RESPONSE_BODY_MESSAGES}）のセクションキーを、1 種ずつ出力全文で確かめる。</b>
+ * あわせて、YAML の特殊文字を含むディレクティブのキーがダブルクォートで囲まれて書かれることを確かめる。
+ * また、値 {@code "true"}／{@code "2026-08-07"} が {@code YamlFormatWriter#emitMap} 経路でも記法を保つことを確かめる。
  * </p>
  *
  * <p>
- * <b>あわせて「書けるが読み戻せない YAML」を固定する。</b>{@link YamlFormatWriter} は本体スキーマ
- * （yaml jar 内 {@code nablarch/test/ntf-testdata-yaml-schema.json}）を参照しないため、
- * スキーマが禁じる形の中間モデルを渡すと、例外にならずスキーマ違反の {@code .yaml} を書き出す。
+ * <b>あわせて、「読み戻せない YAML になりうる形」の扱いを示し、そのうち 1 形目を本クラスで固定する。</b>
+ * {@link YamlFormatWriter} は {@code nablarch-testing-yaml} のスキーマ
+ * （yaml jar 内 {@code nablarch/test/ntf-testdata-yaml-schema.json}）を参照しない。
+ * そのため、書き出し側はスキーマ違反を検査しない。
  * 該当する 4 つの形（{@code records} 空 2 種／{@code fields} 空／{@code FieldDef.type} 省略）は
  * いずれも YAML の読み取り（スキーマ検証）では<b>到達できず</b>、
- * 中間モデル → YAML の書き出しからだけ作れる。
- * <b>ただし 4 形すべて修正済み</b>であり、本クラスには 1 つも残っていない。
- * <b>2 形目（電文の {@code records} 空）は書き出し側の番人ではなく中間モデルの生成時拒否へ移した</b>
- * （{@code MessageDataBlockTest#本文レコードが0件の電文ブロックは生成できない} ／
- * {@code #本文レコードが0件の送信系電文ブロックも生成できない}）。
- * <b>3 形目（{@code fields} 空）は書き出し側の番人ではなく中間モデルの生成時拒否へ移した</b>
+ * 中間モデル → YAML の書き出しからだけ作られうる。
+ * 1 形目は記法どおりに書き、2〜4 形目は中間モデルが生成時に拒否する。
+ * 2〜4 形目は、不正値を書き出し側でなく中間モデルの生成時に拒否する方針により、中間モデルが拒否する。
+ * <b>2 形目（電文の {@code records} 空）は、書き出し側ではなく中間モデルが生成時に拒否する</b>
+ * （{@code MessageDataBlockTest#本文レコードが0件の電文ブロックは生成できない}）。
+ * <b>3 形目（{@code fields} 空）は、書き出し側ではなく中間モデルが生成時に拒否する</b>
  * （{@code RecordLayoutTest#フィールドを1件も持たないレコードは生成できない}）。
- * <b>4 形目（{@code FieldDef.type} 省略）だけは書き出し側の番人ではなく中間モデルの生成時拒否へ移した</b>
- * （{@code FieldDefTest#データ型がnullのフィールド定義は生成できない}。
- * 不正値は書き出し側でなく中間モデルの生成時に拒否する方針による）。
- * 1 形目（ファイルブロックの {@code records} 空）だけは記法・スキーマとも<b>合法な形が存在する</b>ため
- * 弾くのではなく {@code records: []} を書くように直してあり、本クラスの
+ * <b>4 形目（{@code FieldDef.type} 省略）は、書き出し側ではなく中間モデルが生成時に拒否する</b>
+ * （{@code FieldDefTest#データ型がnullのフィールド定義は生成できない}）。
+ * 1 形目（ファイルブロックの {@code records} 空）は記法・スキーマとも<b>合法な形が存在する</b>。
+ * そのため弾かずに {@code records: []} を書く。本クラスの
  * {@link #writesEmptyRecordsListForFileBlockWithoutRecords()}と
  * {@link #readsBackFileBlockWithEmptyRecords()}（読み戻し）が固定する。
  * </p>
@@ -94,18 +92,19 @@ import org.junit.rules.TemporaryFolder;
  *
  * <p>
  * <b>本クラスのアサーションは、中間モデルを YAML 形式へ写す規則（スキーマどおりの構造）である。</b>
- * スキーマが禁じる形の中間モデルから読み戻せない YAML が書き出されていた 4 つの形は、いずれも修正し、
- * 中間モデルが生成時に拒否する（下記）。{@link #failsToReadBackLiteralTabFieldSeparator} だけは、
+ * 読み戻せない YAML になりうる 4 つの形は、{@link YamlFormatWriter} が記法どおりに書くか、
+ * 中間モデルが生成時に拒否する（下記）。
+ * {@link #failsToReadBackLiteralTabFieldSeparator} だけは、
  * 本体がディレクティブの値を {@code trim()} するために往復できない既知の制限を固定する。
  * </p>
  *
  * <ul>
  *   <li>レコードが空のファイルブロック（{@code records:} キー自体が書かれず、読み戻しがスキーマの
- *       {@code required} 違反になる）は、記法どおり {@code records: []} を書くように直した。該当テストは
+ *       {@code required} 違反になる）は、記法どおり {@code records: []} を書く。該当テストは
  *       <b>記法どおりの仕様</b>を書いている。</li>
  *   <li>本文レコードが 0 件の電文ブロック（{@code records} 欠落）、フィールドが 0 件のレコード定義
  *       （{@code fields} 欠落）、データ型が {@code null} のフィールド定義（{@code type} 欠落）は、
- *       中間モデルの生成時に拒否するようにした。これらの形は中間モデルとして作れないため本クラスでは扱わず、
+ *       中間モデルの生成時に拒否する。これらの形は中間モデルとして作れないため本クラスでは扱わず、
  *       {@code MessageDataBlockTest#本文レコードが0件の電文ブロックは生成できない}・
  *       {@code RecordLayoutTest#フィールドを1件も持たないレコードは生成できない}・
  *       {@code FieldDefTest#データ型がnullのフィールド定義は生成できない} が固定する。</li>
@@ -246,8 +245,8 @@ public class YamlFormatWriterModelTest {
      * 別の呼び出し元である。したがって {@code "true"}／{@code "2026-08-07"} の記法が<b>この経路でも</b>
      * アサートされている状態を作るために、素の値（{@code "v"} など）でなくこの 2 値を置いてある。
      * <b>これが示すのは「その 2 値がこの経路でアサートされている」ことまでである</b> ——
-     * 当初版（素の値）では「{@code rowFlow} がこの 2 値だけ非クォートで書く」変異が生存したが、
-     * 条件を付けない「{@code rowFlow} からクォートを外す」変異なら当初版でも既存テストが落ちる。
+     * 素の値を置くと、「{@code rowFlow} がこの 2 値だけ非クォートで書く」変異が生き残る。
+     * 条件を付けない「{@code rowFlow} からクォートを外す」変異は、素の値でもほかのテストが捉える。
      * フィールド名の並び {@code flag} → {@code date} は辞書順の逆である。
      * </p>
      *
@@ -301,9 +300,11 @@ public class YamlFormatWriterModelTest {
      * <p>
      * 担保する観点: {@code EXPECTED_FIXED} → {@code expected_files}／
      * {@code SETUP_VARIABLE} → {@code setup_files}。
-     * それまで 2 種とも {@code RoundTripTest} 経由の往復でしか担保されておらず、出力のキーを直接見ていなかった。
-     * セクション内ブロック数 複数は既存の {@code YamlFormatWriterTest#serialize_multipleSections_separatedByBlankLineInEncounterOrder}
-     * が通しており、本メソッドは<b>並びを辞書順・定義順とずらした版</b>として足しているだけである。
+     * 本メソッドのほかにこの 2 種を担保するのは {@code RoundTripTest} 経由の往復だけであり、
+     * 往復は出力のキーを直接見ない。
+     * セクション内ブロック数 複数は
+     * {@code YamlFormatWriterTest#serialize_multipleSections_separatedByBlankLineInEncounterOrder} が通す。
+     * 本メソッドは、その<b>並びを辞書順・定義順とずらした版</b>である。
      * </p>
      *
      * <p>
@@ -355,10 +356,9 @@ public class YamlFormatWriterModelTest {
      * {@code EXPECTED_VARIABLE}</b>。YAML の書き出しのトップレベルキーは
      * SETUP 系 → {@code setup_files} ／ EXPECTED 系 → {@code expected_files} の <b>2 対 1</b> であり、
      * 固定長／可変長を分けるのは {@code type:} だけである。
-     * 中間モデルはかつてファイル種別を {@code DataType} と {@code fileType} の 2 つで持ち、{@code type:} は
-     * 引数の {@code fileType} から出ていた。食い違う組み合わせを検査しなかったため、
-     * <b>4 種のデータ種別を区別する出力が YAML の書き出しに無かった</b>。現在は {@code fileType} を
-     * {@code DataType} から導出する。
+     * 中間モデルは {@code fileType} を {@code DataType} から導出する（{@code FileDataBlock#fileTypeOf}）。
+     * ファイル種別を外から渡せないため、{@code DataType} と食い違う {@code type:} は出ない。
+     * 本テストは、4 種のデータ種別それぞれから正しい {@code type:} が出ることを確かめる。
      * </p>
      *
      * <p>
@@ -385,11 +385,11 @@ public class YamlFormatWriterModelTest {
      * Then : データ種別が 4 種とも元のまま復元される。
      *
      * <p>
-     * 導出前は {@code SETUP_FIXED} のブロックから {@code type: "variable"} が出せたため、
-     * 読み戻すと {@code YamlFormatReader#fileDataType} が {@code SETUP_VARIABLE} を作り、
-     * <b>黙って別種のブロックへ化けた</b>。
-     * 出力する YAML は本体スキーマに適合してしまうため、この経路は検出できなかった。
-     * 導出後はファイル種別を外から渡せないため、この経路が塞がる。
+     * {@code SETUP_FIXED} のブロックから {@code type: "variable"} が出ると、
+     * 読み戻したとき {@code YamlFormatReader#fileDataType} が {@code SETUP_VARIABLE} を作り、
+     * <b>黙って別種のブロックへ化ける</b>。
+     * その YAML は {@code nablarch-testing-yaml} のスキーマに適合するため、スキーマ検証では検出できない。
+     * 本テストは、4 種とも読み戻しで元のデータ種別に戻ることを確かめる。
      * </p>
      *
      * <p>検査の並びは {@code DataType} の定義順とずらしてある。</p>
@@ -502,18 +502,12 @@ public class YamlFormatWriterModelTest {
      * Then : 出力全文が {@code expected_request_body_messages:} 配下の 1 ブロックと一致する。
      *
      * <p>
-     * 担保する観点: データタイプ {@code EXPECTED_REQUEST_BODY_MESSAGES}。<b>既存テストで担保済みと
-     * 見ていたが誤りだった</b>（下記）。
+     * 担保する観点: データタイプ {@code EXPECTED_REQUEST_BODY_MESSAGES}。
      * </p>
      *
      * <p>
-     * 既存の {@code YamlFormatWriterTest#serializeSendSync_allFourSectionKeys} は送信同期 4 種を
-     * <b>まとめて 1 つの出力に</b>直列化し、4 つのキー文字列が「どこかに現れる」ことを
-     * {@code assertTrue(yaml.contains(...))} で見ているだけで、{@code DataType} → セクションキーの対応を
-     * 1 つも固定していない。4 種の写像を入れ替えても 4 キーはすべて現れるため通ってしまう。担保があったのは、単独ブロックの出力全文を完全一致で見ている
-     * {@code #serializeSendSync_requiresGroupIdOmitsFwHeaderAndKeepsNoField} が通す
-     * {@code EXPECTED_REQUEST_HEADER_MESSAGES} だけである。
-     * <b>中間モデル → Excel の書き出しのテストにも、まったく同じ形の欠陥があった</b>。
+     * {@code DataType} → セクションキーの対応は、1 種ずつ出力全文を完全一致で比べて固定する。4 種をまとめて
+     * 1 つの出力に書き、キーが出力のどこかに現れるかを見るだけでは、写像を入れ替えても通ってしまうためである。
      * </p>
      */
     @Test
@@ -527,7 +521,8 @@ public class YamlFormatWriterModelTest {
      * When : {@code serialize}。
      * Then : 出力全文が {@code response_header_messages:} 配下の 1 ブロックと一致する。
      *
-     * <p>担保する観点: データタイプ {@code RESPONSE_HEADER_MESSAGES}（経緯は {@code #writesExpectedRequestBodyMessagesUnderItsOwnSectionKey}）。</p>
+     * <p>担保する観点: データタイプ {@code RESPONSE_HEADER_MESSAGES}（理由は
+     * {@code #writesExpectedRequestBodyMessagesUnderItsOwnSectionKey}）。</p>
      */
     @Test
     public void writesResponseHeaderMessagesUnderItsOwnSectionKey() {
@@ -540,7 +535,8 @@ public class YamlFormatWriterModelTest {
      * When : {@code serialize}。
      * Then : 出力全文が {@code response_body_messages:} 配下の 1 ブロックと一致する。
      *
-     * <p>担保する観点: データタイプ {@code RESPONSE_BODY_MESSAGES}（経緯は {@code #writesExpectedRequestBodyMessagesUnderItsOwnSectionKey}）。</p>
+     * <p>担保する観点: データタイプ {@code RESPONSE_BODY_MESSAGES}（理由は
+     * {@code #writesExpectedRequestBodyMessagesUnderItsOwnSectionKey}）。</p>
      */
     @Test
     public void writesResponseBodyMessagesUnderItsOwnSectionKey() {
@@ -749,7 +745,7 @@ public class YamlFormatWriterModelTest {
      *
      * <p>
      * <b>本メソッドが示すのは「この 2 値がこの経路でアサートされている」ことまでである。</b>
-     * {@code emitMap} からクォートを外す変異（条件なし）は本メソッドが無くても既存テストが捉える。
+     * {@code emitMap} からクォートを外す変異（条件なし）は本メソッドが無くてもほかのテストが捉える。
      * </p>
      */
     @Test
@@ -841,8 +837,7 @@ public class YamlFormatWriterModelTest {
      * <ol>
      *   <li><b>20 ケースは 1 つの振る舞いである。</b>いずれも
      *       {@code YamlFormatWriter#userKey} を通り、一律に {@code q(k)} でクォートされる。Xls 側の禁止文字 7 件のように
-     *       <b>文字ごとに違うメッセージ・違う挙動</b>（例外になる／切り詰めで黙って書けてしまう）を
-     *       持つわけではない。</li>
+     *       <b>文字ごとに違うメッセージ</b>を持つわけではない。</li>
      *   <li><b>失敗を集約したので規約の理由が成立しない。</b>ループ内では判定するだけで、
      *       アサートはループ後に 1 回だけ行う。したがって 1 件目が落ちても残り 19 ケースは実行され、
      *       失敗メッセージには落ちた全ケースが出る。</li>
@@ -894,7 +889,7 @@ public class YamlFormatWriterModelTest {
      * Then : スキーマ違反にならず、レコード 0 件のファイルブロックとして戻る。
      *
      * <p>
-     * 本体スキーマの {@code $defs.file_data.required} は {@code records} を要求するが
+     * {@code nablarch-testing-yaml} のスキーマの {@code $defs.file_data.required} は {@code records} を要求するが
      * {@code minItems} は 0 であり、<b>空配列なら通る</b>（キーごと省略すると通らない）。
      * 記法も 0 バイトの空ファイルを {@code records: []} で表すと定めている。
      * </p>

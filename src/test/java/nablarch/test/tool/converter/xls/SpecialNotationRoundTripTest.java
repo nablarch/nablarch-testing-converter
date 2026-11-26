@@ -57,7 +57,7 @@ import org.junit.rules.TemporaryFolder;
  *       対応する。改行文字だけは CR と LF の 2 形を含むため、本クラスでは 2 つに分けて測る</li>
  *   <li>{@code null}・空文字・改行など特殊な値の記述例 —— 6 つの例が Excel 形式と YAML 形式の
  *       書き方をそれぞれ 1 つずつ持つ</li>
- *   <li>一覧・記述例の外から足した 4 種（末尾の {@code null}／全カラムの値が空文字のエントリ／
+ *   <li>一覧・記述例の外の 4 種（末尾の {@code null}／全カラムの値が空文字のエントリ／
  *       マーカーカラムだけに値があるエントリ／アップロードファイルの記述例）</li>
  * </ul>
  *
@@ -526,7 +526,7 @@ public class SpecialNotationRoundTripTest {
         new XlsFormatWriter().write(rewrap(new YamlFormatReader().read(dir(5).toAbsolutePath().toString(), SHEET)),
                 dir(7).toString());
         // 途中の Excel を本体に読ませる。変換ツールのリーダで読み戻すだけでは、書き出しと読み戻しが
-        // 同じ写し間違いをしたときに見逃すため（YAML→XLS 方向の品質担保）。
+        // 同じ写し間違いをしたときに見逃すためである。
         assertThat("YAML→XLS の Excel を本体が読んだ値", readXls(dir(7)), is(fromYaml));
         new YamlFormatWriter().write(rewrap(new XlsFormatReader().read(dir(7).toString(), BOOK + "/" + SHEET)),
                 dir(8).toString());
@@ -832,10 +832,10 @@ public class SpecialNotationRoundTripTest {
         assertExampleFourRoutes(XLS_SETUP_VARIABLE, YAML_SETUP_FILES);
     }
 
-    // ------------------------------------------------------------------ 一覧・記述例の外から足した値（4 種）
+    // ------------------------------------------------------------------ 一覧・記述例の外の値（4 種）
 
     /**
-     * 追加 1 —— ファイルの末尾に連続して {@code null} を書いた形。
+     * 一覧外 1 —— ファイルの末尾に連続して {@code null} を書いた形。
      *
      * <p>
      * 3 行はそれぞれ {@code x,null,null} ／ {@code null,null,null} ／ {@code x,"",null} である。
@@ -877,7 +877,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 追加 1（続き） —— 電文の末尾に連続して {@code null} を書いた形。
+     * 一覧外 1（続き） —— 電文の末尾に連続して {@code null} を書いた形。
      */
     @Test
     public void trailingNullInMessage() {
@@ -911,7 +911,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 追加 2 —— 全カラムの値が空文字のテーブルエントリ。
+     * 一覧外 2 —— 全カラムの値が空文字のテーブルエントリ。
      *
      * <p>
      * 一覧・記述例のケースは行が読み飛ばされないよう先頭にガードのカラムを置くため、この形を
@@ -942,7 +942,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 追加 2（続き） —— 全カラムの値が空文字の {@code LIST_MAP} エントリ。
+     * 一覧外 2（続き） —— 全カラムの値が空文字の {@code LIST_MAP} エントリ。
      */
     @Test
     public void allEmptyStringEntryInListMap() {
@@ -967,7 +967,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 追加 3 —— マーカーカラムだけに値があるエントリ。
+     * 一覧外 3 —— マーカーカラムだけに値があるエントリ。
      *
      * <p>
      * マーカーカラムはエントリを読み飛ばす判断に使われないため、この形のエントリは残り、
@@ -999,7 +999,7 @@ public class SpecialNotationRoundTripTest {
     }
 
     /**
-     * 追加 4 —— アップロードファイルを指定する記載例
+     * 一覧外 4 —— アップロードファイルを指定する記載例
      * （{@code LIST_MAP} ＋ マーカーカラム {@code [no]} ＋ {@code ${attach:パス}}）。
      *
      * <p>
@@ -1092,7 +1092,7 @@ public class SpecialNotationRoundTripTest {
                 dir(7).toString());
         // 途中の Excel を本体に読ませ、元の YAML を YAML 読み込みが読んだ結果と比べる。変換ツールのリーダで
         // 読み戻すだけでは、書き出しと読み戻しが同じ写し間違い（レコード種別・型の表記・長さ・ディレクティブの
-        // 表記など、変換ツールが原文から取り直す部分）をしたときに見逃すため（YAML→XLS 方向の品質担保）。
+        // 表記など、変換ツールが原文から取り直す部分）をしたときに見逃すためである。
         assertThat("YAML→XLS の Excel を本体が読んだ結果", xlsOracle.full(dir(7)), is(fullFromYaml));
         new YamlFormatWriter().write(rewrap(new XlsFormatReader().read(dir(7).toString(), BOOK + "/" + SHEET)),
                 dir(8).toString());

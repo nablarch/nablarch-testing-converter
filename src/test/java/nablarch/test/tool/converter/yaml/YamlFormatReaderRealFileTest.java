@@ -767,8 +767,8 @@ public class YamlFormatReaderRealFileTest {
      *        マーカーカラムは除外される。
      *
      * <p>
-     * <b>カラム名を辞書順と逆にしてあるのは意図である。</b>以前「LIST_MAP のカラム順が
-     * アルファベット順になる」不具合を直しており、その再発を検知するには
+     * <b>カラム名を辞書順と逆にしてあるのは意図である。</b>「LIST_MAP のカラム順が
+     * アルファベット順になる」誤りを検知するには、
      * 記述順とソート順が食い違う入力でなければならない。
      * </p>
      *
@@ -804,7 +804,7 @@ public class YamlFormatReaderRealFileTest {
      * Then : <b>落とされずに残る</b>（ファイル系と同じ扱いになる）。
      *
      * <p>
-     * <b>記法どおりの仕様を書いたテストである（{@code FW_HEADER} を名乗るレコードを捨てる挙動の修正で緑になった）。</b>
+     * <b>記法どおりの仕様を書いたテストである。</b>
      * スキーマ {@code $defs.record_fragment.properties.record_type} の description は
      * 「{@code FW_HEADER} のような予約値はない」「可読性のために任意の名前を記述してよい」と明記し、
      * {@code $defs.message_data.properties.records} の description も
@@ -860,9 +860,7 @@ public class YamlFormatReaderRealFileTest {
      * {@code messages}／送信系に書いてもレコードは残る
      * （{@link #keepsFwHeaderNamedRecordInMessageFromRealYaml} ／
      * {@link #keepsFwHeaderNamedRecordInSendSyncFromRealYaml}）。
-     * 修正前はファイル系だけが残っていた。メッセージ系の除外
-     * （旧 {@code YamlFormatReader#recordsWithoutFwHeader}）を廃止し、3 経路とも
-     * {@code #records(entry)} を使うようにしたためである。
+     * 3 経路とも {@code #records(entry)} を使い、{@code FW_HEADER} を名乗るレコードを特別扱いしない。
      * </p>
      *
      * <p>担保する観点: 経路差の固定（新しいデータタイプ・ブロック・フィールドの担保は与えない）。</p>
@@ -987,8 +985,8 @@ public class YamlFormatReaderRealFileTest {
      *
      * <p>
      * {@code MessageDataBlock.fwHeaderFields} 値ありを<b>実ファイル経路で</b>通す。
-     * これまでは in-memory 経路（{@code YamlFormatReaderTest#readMessage_mapsRawFwHeaderAndExcludesFwHeaderRecord}）
-     * の担保しか無かった。スキーマ上 {@code fw_header} は {@code messages} 専用であり
+     * ほかの担保は in-memory 経路（{@code YamlFormatReaderTest#readMessage_mapsRawFwHeaderAndExcludesFwHeaderRecord}）
+     * だけである。スキーマ上 {@code fw_header} は {@code messages} 専用であり
      * （{@code $defs.message_data.properties.fw_header} の description）、値の型は
      * {@code $defs.fw_header.additionalProperties.type} ＝ {@code string} である。
      * </p>
@@ -1163,14 +1161,11 @@ public class YamlFormatReaderRealFileTest {
      * Then : レコードは<b>捨てられずに残る</b>（{@code records} 1 件。ファイル系と同じ扱い）。
      *
      * <p>
-     * <b>記法どおりの仕様を書いたテストである（{@code FW_HEADER} を名乗るレコードを捨てる挙動の修正で緑になった）。</b>
+     * <b>記法どおりの仕様を書いたテストである。</b>
      * {@code $defs.record_fragment.properties.record_type} に {@code enum} は無く、その description は
      * 「{@code FW_HEADER} のような予約値はない」「可読性のために任意の名前を記述してよい」と明記し、
      * {@code $defs.message_data.properties.records} の description も
      * 「旧形式の {@code record_type: FW_HEADER} は廃止」と書いている。
-     * 修正前は、本体器（yaml jar の {@code YamlFileBuilder} が {@code FW_HEADER} を断片にしない）と
-     * converter（旧 {@code YamlFormatReader#recordsWithoutFwHeader}）の双方がこの名前のレコードを落とし、
-     * レコードも FW 制御ヘッダも 0 件になっていた（書いたフィールド定義とデータ行が黙って消える）。
      * </p>
      *
      * <p>
@@ -1228,7 +1223,7 @@ public class YamlFormatReaderRealFileTest {
      * 送信系は {@code #rawGroupsInOrder} が、それぞれグループを初出順に重複排除し、
      * {@code #addTableBlocks} ／ {@code #addFileBlocks} ／ {@code #addSendSyncBlocks} が
      * <b>グループ単位で</b>ブロックを作ることである。
-     * 修正しない（{@code src/main} は無変更）。NTF の記法が定めるのはグループの収集方式であって、変換後の
+     * 修正しない。NTF の記法が定めるのはグループの収集方式であって、変換後の
      * ファイルの中でエントリをどの順に並べるかではなく、値も 1 つも失われないためである。
      * </p>
      */

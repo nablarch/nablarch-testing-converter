@@ -54,7 +54,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>ただし上位層の既存テストが担保しているのは、{@code .yaml} を<i>出力</i>側とする衝突だけである。</b>
+ * <b>ただし上位層のテストが担保しているのは、{@code .yaml} を<i>出力</i>側とする衝突だけである。</b>
  * {@code TestDataConverterTest#failsOnExistingOutputWhenOverwriteFalse} ／
  * {@code ConverterMojoTest#throwsMojoExecutionExceptionOnOverwriteConflict} はどちらも XLS→YAML であり、
  * {@code TestDataConverter#checkOverwrite} が多態で呼ぶ {@code FormatHandler#outputPaths} の実体は
@@ -78,10 +78,9 @@ import org.junit.rules.TemporaryFolder;
  * <p>
  * 異常系は<b>例外になるもの</b>（書き込み権限なし・シート名の禁止文字・空文字・31 文字超）と
  * <b>例外にならず書けてしまうもの</b>（出力先不在）に分かれる。後者は「書けてしまった結果」をそのまま固定する。
- * シート名の 31 文字超は、かつて POI が黙って切り詰めていた（切り詰めを禁止文字検査より先に適用するため、
- * 禁止文字が index 31 以降にある 32 文字以上の名前は検査に到達しなかった）が、
- * {@link XlsFormatWriter} が {@code createSheet} の前に
- * 文字数を検査するようになり、いずれも例外になる
+ * POI はシート名の 31 文字超を黙って切り詰める。切り詰めは禁止文字検査より先に適用されるため、
+ * 禁止文字が index 31 以降にある 32 文字以上の名前は、POI に任せると検査に到達しない。
+ * そこで {@link XlsFormatWriter} は {@code createSheet} の前に文字数を検査し、いずれも例外にする
  * （{@code #rejectsSheetNameLongerThanExcelLimit}／
  * {@code #rejectsSheetNameWhoseForbiddenCharacterWouldBeRemovedByTruncation}）。
  * </p>
@@ -279,7 +278,7 @@ public class XlsFormatWriterInvalidOutputTest {
      * Then : 例外にならず、ディレクトリが作られてブックが書き出される。
      *
      * <p>
-     * 担保する観点: 出力先不在。既存の {@code XlsFormatWriterTest#wrapsIoFailure} は
+     * 担保する観点: 出力先不在。{@code XlsFormatWriterTest#wrapsIoFailure} は
      * 「親に通常ファイルが居座り<b>ディレクトリを作れない</b>」ケース（{@code UncheckedIOException}）であり、
      * 「出力先が単に無い」ケースはこちらが担う。作成は {@link XlsFormatWriter#write} の
      * {@code Files.createDirectories} による。
@@ -547,9 +546,9 @@ public class XlsFormatWriterInvalidOutputTest {
      * 担保する観点: シート名の Excel 制約（切り詰めが禁止文字検査を無効化する抜けが閉じていること）。
      * POI 3.8 の {@code XSSFWorkbook#createSheet(String)} は {@code substring(0, 31)} による
      * 切り詰めを {@code WorkbookUtil.validateSheetName} <b>より先に</b>適用するため、
-     * 禁止文字が index 31 以降にある 32 文字以上の名前は検査に到達せず黙って書き出されていた。
-     * {@link XlsFormatWriter} が {@code createSheet} の前に
-     * 文字数を検査するようにしたため、この形は {@code createSheet} へ渡る前に落ちる。
+     * 禁止文字が index 31 以降にある 32 文字以上の名前は、そのままでは検査に到達せず黙って書き出される。
+     * {@link XlsFormatWriter} は {@code createSheet} の前に文字数を検査するため、
+     * この形は {@code createSheet} へ渡る前に落ちる。
      * </p>
      */
     @Test
@@ -608,14 +607,13 @@ public class XlsFormatWriterInvalidOutputTest {
      *
      * <p>
      * 担保する観点: シート名の Excel 制約（シート名の重複判定）。
-     * 元は「先頭 31 文字が同じで 32 文字目だけが違う 2 名が切り詰めで衝突する」ことを固定していたが、
-     * 31 文字超を {@link XlsFormatWriter} が拒否するようになったため
-     * その前提が無くなった。上限ちょうどの長さでの重複検出として書き直してある。
+     * 31 文字を超えるシート名は {@link XlsFormatWriter} が拒否するので、上限ちょうどの長さで重複を
+     * 検出することを確かめる。
      * </p>
      *
      * <p>
      * 1 枚目のシートは作成済みで例外は 2 枚目で出るため、ファイルが書かれないことは自明ではない。
-     * 実行して観測した結果、ファイルは作られなかった。{@link XlsFormatWriter#write} が
+     * 本テストは、ファイルが作られないことを確かめる。{@link XlsFormatWriter#write} が
      * ブックをすべてメモリ上に組み立ててから出力ストリームを開くため、途中で失敗すると
      * 半端なブックが残らない（出力先ディレクトリは {@code Files.createDirectories} で先に作られる）。
      * </p>

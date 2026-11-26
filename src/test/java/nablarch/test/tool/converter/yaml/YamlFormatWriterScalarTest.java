@@ -34,7 +34,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>本クラスが担うのは、既存の {@code YamlFormatWriterTest} が通していない分だけである。</b>
+ * <b>本クラスが担うのは、{@code YamlFormatWriterTest} が通していない分だけである。</b>
  * {@code "null"}／{@code null}（{@code YamlFormatWriterTest#serialize_distinguishesNullFromNullString} が記法を、
  * {@code #roundTrip_nullAndNullStringAndNumeric_areDistinguishedThroughRealReader} が往復を通す）と
  * {@code ""}（{@code #serializeTable_setupNoGroup_quotesValuesAndKeepsNullEmptyAndNotation} が記法を、
@@ -215,8 +215,8 @@ public class YamlFormatWriterScalarTest {
      * Then : どちらでも元のキーと値に戻る。
      *
      * <p>
-     * 囲まずに書いていたときは、{@code null} がスキーマの検証で、{@code true}・{@code false}・{@code 1}・
-     * {@code 1.5}・{@code 1e3} が {@code ClassCastException} で、読み込みに失敗していた。
+     * 囲まずに書くと、{@code null} がスキーマの検証で、{@code true}・{@code false}・{@code 1}・
+     * {@code 1.5}・{@code 1e3} が {@code ClassCastException} で、読み込みに失敗する。
      * </p>
      */
     @Test
@@ -248,7 +248,7 @@ public class YamlFormatWriterScalarTest {
      * Then : ダブルクォート付きの {@code "100"} として書かれる。
      *
      * <p>
-     * 担保する観点: {@code "100"}。既存の
+     * 担保する観点: {@code "100"}。
      * {@code YamlFormatWriterTest#roundTrip_nullAndNullStringAndNumeric_areDistinguishedThroughRealReader} は
      * 往復で文字列として戻ることだけを見ており、<b>出力記法をアサートしていない</b>。
      * </p>
@@ -336,7 +336,7 @@ public class YamlFormatWriterScalarTest {
      *        {@code \n} へエスケープ</b>して書かれる。
      *
      * <p>
-     * 担保する観点: 改行含む。既存の
+     * 担保する観点: 改行含む。
      * {@code YamlFormatWriterTest#serialize_escapesQuotesBackslashAndControlChars} は
      * {@code \n}／{@code \r}／{@code \t}／{@code \x01}／{@code "}／{@code \} をまとめた 1 つの値で
      * エスケープを固定している。本メソッドは<b>改行だけを含む値でも複数行記法にならない</b>ことを

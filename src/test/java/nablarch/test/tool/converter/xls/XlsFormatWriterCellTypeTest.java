@@ -48,7 +48,7 @@ import org.junit.rules.TemporaryFolder;
  * <p>
  * {@code XlsFormatWriterTest} はセルの<b>値</b>だけを {@code getStringCellValue()} で見る。
  * 実 {@code .xlsx} を書いて開き直すこと自体は同クラスの
- * {@code #writesWorkbookFileWithSheetPerSection} が既に行っているため、本クラスの新規性は
+ * {@code #writesWorkbookFileWithSheetPerSection} が行っている。本クラスが加えるのは
  * ファイルを経由すること<b>ではなく</b>、{@link Cell#getCellType()} を突き合わせることである。
  * すなわち「値 → セル → ファイル → 読み戻し」を通したうえで、
  * <b>数値・数式として解釈されないこと</b>をセル型で固定する。
@@ -99,7 +99,7 @@ import org.junit.rules.TemporaryFolder;
  * 同じセルに対する {@code is(not(CELL_TYPE_NUMERIC))} などの否定形も、
  * {@code getNumericCellValue()} ／ {@code getCellFormula()} が {@code IllegalStateException} に
  * なることも<b>必ず成り立つ</b>。本クラスの否定形アサートと {@code assertThrows} は、
- * 完了条件の文言（「数値セルにならない」「数式として解釈されない」）を字面どおり残すために置いてあるだけで、
+ * 確かめたい性質（「数値セルにならない」「数式として解釈されない」）を字面どおり示すために置いてあるだけで、
  * <b>型アサートとは独立した担保ではない</b>。実装が壊れたときに落ちるのは型アサートの行である。
  * </p>
  *
@@ -508,12 +508,11 @@ public class XlsFormatWriterCellTypeTest {
      * </p>
      *
      * <p>
-     * <b>検査対象をデータ行の値からカラム名へ移した</b>（{@code null}・{@code \r}・引用符記法を
-     * 版面へ戻す是正に伴う。データ行の値は {@code XlsFormatWriter} が {@code CR} を 2 文字の
-     * {@code \} ＋ {@code r} へ戻して書くため、そもそも {@code CR} がセルへ載らない。
-     * その新しい挙動は {@code #writesCarriageReturnInDataValueAsBackslashRNotation} が押さえる）。
-     * {@code CR} が {@code LF} になる挙動はカラム名・ディレクティブ値・レコード種別など<b>記法への戻しを受けない経路</b>では
-     * 引き続き起きるため、記録も本メソッドも残す。
+     * <b>検査対象はデータ行の値ではなくカラム名である。</b>データ行の値は、{@code XlsFormatWriter} が
+     * {@code CR} を 2 文字の {@code \} ＋ {@code r} へ戻して書くため、そもそも {@code CR} がセルへ載らない
+     * （この挙動は {@code #writesCarriageReturnInDataValueAsBackslashRNotation} が押さえる）。
+     * {@code CR} が {@code LF} になる挙動は、カラム名・ディレクティブ値・レコード種別など
+     * <b>記法への戻しを受けない経路</b>で起きる。
      * </p>
      */
     @Test
@@ -570,7 +569,7 @@ public class XlsFormatWriterCellTypeTest {
      * </p>
      *
      * <p>
-     * <b>検査対象をデータ行の値からカラム名へ移した</b>理由は
+     * <b>検査対象をデータ行の値ではなくカラム名にする</b>理由は
      * {@code #replacesCrLfWithSingleLineFeedInStringCell} の同じ注記のとおり。
      * </p>
      */

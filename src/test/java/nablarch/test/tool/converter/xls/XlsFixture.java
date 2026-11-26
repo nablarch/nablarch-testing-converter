@@ -26,7 +26,7 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
  * 書き出したブックを読む側のヘルパ（{@link #open}／{@link #cell}／{@link #line}）から成る。
  *
  * <p>
- * <b>ビルダ側の存在理由。</b>既存のテストヘルパ（{@code XlsFormatWriterTest} ／ {@code RoundTripTest} が
+ * <b>ビルダ側の存在理由。</b>ほかのテストのヘルパ（{@code XlsFormatWriterTest} ／ {@code RoundTripTest} が
  * 持つ private static の {@code container} / {@code table} / {@code row} など）は<b>中間モデル</b>を
  * 組み立て、Excel が要るときは {@link XlsFormatWriter} に書かせる。{@link XlsFormatWriter} はすべての値を
  * 文字列セルとして書くため、数値セル・日付書式セル・数式セル・真偽値セル・エラーセル・表示形式といった
@@ -81,11 +81,11 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
  * 上段の「本クラスは中間モデル組み立てヘルパとは対象レイヤが異なる」という線引きをそのまま境界に使う。
  * </p>
  * <ul>
- *   <li><b>移した</b>: {@code line} は {@code XlsFormatWriterTest} と {@code XlsFormatWriterModelTest} に
- *       本体が完全一致した写しとして存在していた。Writer 系のテストクラスは 4 本あり、次の 1 本も同じ写しを
- *       持つ見込みが高い。{@code cell} は写しこそ 1 件だったが {@code line} と対になるシート読み出しであり、
- *       離すと次の写しが {@code cell} 側に生まれるため同時に移した。</li>
- *   <li><b>移さない</b>: {@code row} はリポジトリの複数パッケージ（{@code xls} / {@code yaml} /
+ *   <li><b>置く</b>: {@code line} は Writer 系の複数のテストクラス（{@code XlsFormatWriterTest}・
+ *       {@code XlsFormatWriterModelTest} など）が同じ処理を必要とするため、本クラスに 1 つだけ置く。
+ *       {@code cell} は {@code line} と対になるシート読み出しであり、離すと写しが {@code cell} 側に
+ *       生まれるため一緒に置く。</li>
+ *   <li><b>置かない</b>: {@code row} はリポジトリの複数パッケージ（{@code xls} / {@code yaml} /
  *       {@code converter} / {@code core.reader}）に定着したイディオムで、集約するとパッケージをまたぐ依存が
  *       増えるだけである（本体は {@code Arrays.asList} 1 行）。{@code map} は写しが 2 件あるが中間モデル
  *       組み立て側で境界の向こうにある。{@code container} は 5 定義とも<b>各クラスのシート名・ブック名の

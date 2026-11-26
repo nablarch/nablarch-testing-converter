@@ -151,7 +151,7 @@ public class YamlFormatReaderScalarTest {
      * 行の値がすべて空文字だと行ごと読み飛ばされてしまうためである
      * （記法。
      * この読み飛ばしそのものは {@link #skipsRowWhoseValuesAreAllEmpty} が押さえる）。
-     * 取り出す値は従来どおり {@code V} 列である。
+     * 取り出す値は {@code V} 列である。
      * </p>
      *
      * @param firstLineTail  {@code "        V:"} の直後に書く文字列（値なしのときは空文字）

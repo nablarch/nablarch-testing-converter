@@ -417,8 +417,8 @@ public class XlsFormatReaderAccessorContractTest {
      *
      * <p>
      * 担保：{@code isNameRow} が「先頭セルがディレクティブ名の行は名前行とみなさない」ことで、
-     * 単一フィールド電文での名前行誤認（修正前はレコード種別 {@code file-type}・
-     * 型 {@code JSON}・長さ {@code 全角} と壊れていた）を防ぐこと。
+     * 単一フィールドのファイルでの名前行の誤認を防ぐこと。誤認すると、レコード種別がディレクティブ名
+     * {@code file-type} になり、型・長さが 1 行ずれて読まれる（型 {@code JSON}・長さ {@code 全角}）。
      * </p>
      */
     @Test

@@ -42,7 +42,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * 実データカラムを 1 つでも持つエントリのマーカーカラムが従来どおり落ちること（非回帰）も本クラスで固定する。
+ * 実データカラムを 1 つでも持つエントリのマーカーカラムが落ちること（非回帰）も本クラスで固定する。
  * </p>
  */
 public class YamlMarkerOnlyBlockTest {
@@ -153,7 +153,7 @@ public class YamlMarkerOnlyBlockTest {
      * Given: 実データカラム {@code id} を持ち、あわせてマーカーカラム {@code [no]} を書いた
      *        {@code list_maps} エントリ。
      * When : 実 {@code .yaml} を {@code read}。
-     * Then : マーカーカラムはカラム名から落ち、実データカラムだけが残る（従来どおり）。
+     * Then : マーカーカラムはカラム名から落ち、実データカラムだけが残る（通常の扱い）。
      *
      * <p>
      * 名前と値を保つのは<b>カラム名がマーカーカラムだけのブロックに限る</b>。実データカラムを持つ

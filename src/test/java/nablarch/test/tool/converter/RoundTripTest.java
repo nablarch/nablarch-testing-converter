@@ -31,7 +31,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 /**
- * 往復変換の可逆性確認（品質担保 Level2）。
+ * 往復変換の可逆性を確かめる。
  *
  * <p>
  * 全データブロック種別（SETUP_TABLE / EXPECTED_TABLE / EXPECTED_COMPLETE_TABLE / LIST_MAP /
@@ -639,8 +639,8 @@ public class RoundTripTest {
      *
      * <p>
      * XLS 経路は書きで {@code null} 記法のセルへ写し、読みで Java の {@code null} へ戻す
-     * （記法は⇄値の対称な写像）。かつては読み戻しが文字列 {@code "null"} になり YAML 経路と非対称だったが、
-     * 読みに {@code NullInterpreter} を掛けたことで解消している。
+     * （記法は⇄値の対称な写像）。読みは {@code NullInterpreter} を掛けるため、読み戻した値は
+     * 文字列 {@code "null"} ではなく Java の {@code null} になり、YAML 経路と対称になる。
      * </p>
      */
     @Test

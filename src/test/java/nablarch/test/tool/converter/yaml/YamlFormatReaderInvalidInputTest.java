@@ -567,12 +567,6 @@ public class YamlFormatReaderInvalidInputTest {
      * （{@code {}}）の場合にスキップされる」のとおりであり、カラム名は<b>読み飛ばしたあとの
      * 先頭行</b>で決まる（{@code columnNames} ＝ {@code [A]}・{@code rows} ＝ {@code [[1]]}）。
      * </p>
-     *
-     * <p>
-     * <b>この挙動は解消済みである。</b>以前は先頭の {@code {}} が
-     * カラム名を空にしてしまい 2 行目のデータごと消えていた。依存先 {@code nablarch-testing-yaml} の
-     * 修正で直った。
-     * </p>
      */
     @Test
     public void skipsEmptyObjectRowAndKeepsFollowingRowInTable() {
@@ -629,8 +623,8 @@ public class YamlFormatReaderInvalidInputTest {
      * </p>
      *
      * <p>
-     * <b>本クラスに残しているのは、この入力が「マーカーの除外でカラムが 0 件になる」という
-     * 異常系の入り口として書かれていたためである。</b>本体の読みを正解にした担保と、
+     * <b>本クラスに置くのは、この入力が「マーカーの除外でカラムが 0 件になる」という
+     * 異常系の入り口に当たるためである。</b>本体の読みを正解にした担保と、
      * 実データカラムを持つエントリでマーカーが落ちる非回帰は {@code YamlMarkerOnlyBlockTest} にある。
      * </p>
      */
@@ -664,8 +658,7 @@ public class YamlFormatReaderInvalidInputTest {
      * <b>読み込みでエラーにすることは定められていない</b>。フィールド数と要素数の一致に触れるのは
      * {@code YamlTestDataValidator} の検査だけであり、その検証は変換の処理経路に組み込まれておらず、
      * 変換の実行時に自動では呼び出されない。
-     * <b>「あるべき姿」を主張していた {@code @Ignore} つきテストは削除した</b>
-     * （記法に無い書き方は追わない）。
+     * <b>記法に無い書き方について「あるべき姿」を主張するテストは置かない。</b>
      * </p>
      *
      * <p>
@@ -936,7 +929,7 @@ public class YamlFormatReaderInvalidInputTest {
      * 中間モデルは、長さの無いフィールド定義を受け付けない（記法は、名前・型・長さの 3 つをそろえて書くことを
      * 求めるため、長さを落とすと記法どおりに書き出せない）。
      * 仮の文字コード（{@link nablarch.test.tool.converter.ProvisionalTextEncoding}）で本体が読めるようになっても、
-     * 長さを省略した電文は、これまでどおり変換の対象外であることを固定する。
+     * 長さを省略した電文は変換の対象外であることを固定する。
      * </p>
      */
     @Test
@@ -1084,7 +1077,7 @@ public class YamlFormatReaderInvalidInputTest {
      * （プレーンスカラーは前後の空白を含まない）だが、変換ツールから見ると
      * <b>作成者が書いた値と中間モデルの値が食い違う</b>。
      * NTF の記法は YAML ファイルが YAML 1.2 に準拠すると定めており、プレーンスカラーの前後空白除去は
-     * YAML 1.2 そのものの規定であるため修正しない（{@code src/main} は無変更）。
+     * YAML 1.2 そのものの規定であるため修正しない。
      * </p>
      *
      * <p>
@@ -1191,15 +1184,14 @@ public class YamlFormatReaderInvalidInputTest {
      * （値の格納時）をそれぞれ {@code toUpperCase()} することである。大文字化後に同名となった
      * 2 カラムは 1 つの Map エントリへ潰れ、後勝ちの値だけが残る。
      * {@code YamlFormatReader#addTableBlocks} は器が返した列名でそのまま値を引くため、
-     * 同じ値が 2 回並ぶ（{@code src/main} は無変更）。
+     * 同じ値が 2 回並ぶ。
      * </p>
      *
      * <p>
      * <b>本テストは、本体と同じ結果になることを固定する（原因は本ツールの外にある）。</b>記法はテーブル系の
      * カラム名の大小の扱いにいっさい触れていない。converter に大文字化を止める権限も無いため、本ツールでは変えない。
      * 手で書いた YAML のこの誤りは、{@code YamlTestDataValidator} の V-COLCASE で見つける。
-     * <b>「あるべき姿」を主張していた {@code @Ignore} つきテストは削除した</b>
-     * （記法に無い書き方は追わない）。
+     * <b>記法に無い書き方について「あるべき姿」を主張するテストは置かない。</b>
      * </p>
      */
     @Test
@@ -1276,7 +1268,7 @@ public class YamlFormatReaderInvalidInputTest {
      * <b>スキーマ検証は通る。</b>本体スキーマ {@code $defs.field_def.properties.length} は可変長で
      * {@code length} を禁じておらず（「可変長ファイルでは不要（省略可）」とだけ書く）、
      * {@code YamlTestDataValidator} はそのスキーマをクラスパスから読むだけである。
-     * <b>そのため今は、converter 側の中間モデルの生成時に {@code IllegalArgumentException} で落ちる。</b>
+     * <b>そのため、converter 側の中間モデルの生成時に {@code IllegalArgumentException} で落ちる。</b>
      * 本テストはその型とメッセージの両方を主張している。
      * </p>
      *

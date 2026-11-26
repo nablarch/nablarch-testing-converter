@@ -432,11 +432,10 @@ public class TestDataConverterTest {
      * </p>
      *
      * <p>
-     * 本テストの {@code BookA.xls} は中身を持たない同居ファイルであり、修正前は
-     * {@code Your InputStream was neither an OLE2 stream, nor an OOXML stream} で落ちていた
-     * ——{@code .xlsx} を対象にした読み取りでも本体が {@code .xls} を先に開くことの直接証拠である。
-     * 修正前は、両方が正しいブックのとき {@code overwrite=true} で「戻り値 2・出力 1 本・中身は
-     * {@code .xls} 側・警告なし」となり、{@code .xlsx} 側の内容が黙って失われていた。
+     * 本体は、{@code .xlsx} を対象にして読んでも、同名の {@code .xls} を先に開く。同居を止めないと、両方が
+     * 正しいブックのとき、出力は 1 本で中身は {@code .xls} 側になり、{@code .xlsx} 側の内容が黙って失われる。
+     * 本テストの {@code BookA.xls} は、中身を持たない同居ファイルである。同居は入力の列挙の段階で止まり、
+     * どちらのブックも中身を読まないため、空のファイルで足りる。
      * </p>
      *
      * @throws IOException 入出力エラー

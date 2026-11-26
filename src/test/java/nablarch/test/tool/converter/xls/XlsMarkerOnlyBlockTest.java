@@ -46,7 +46,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * 実データカラムを 1 つでも持つブロックのマーカーカラムが従来どおり落ちること（非回帰）は
+ * 実データカラムを 1 つでも持つブロックのマーカーカラムが落ちること（非回帰）は
  * {@code XlsMarkerOnlyEntryTest} が固定している。
  * </p>
  */

@@ -560,7 +560,7 @@ public class XlsFormatReaderTest {
      * 担保：MESSAGE の FW 制御ヘッダ行は、ディレクティブ行と同じく名前行の候補から除くこと。
      * FW 制御ヘッダは名前行より前に「名前・値」形式で書き、本体パーサも設定行として読むが、
      * その値は {@code getDirectives()} ではなく FW ヘッダに入るため、ディレクティブ名だけを除く
-     * のでは足りない。修正前はレコード種別が {@code requestId} になっていた。
+     * のでは足りない（除かないと、レコード種別が FW 制御ヘッダの項目名 {@code requestId} になる）。
      * </p>
      */
     @Test
@@ -1181,7 +1181,7 @@ public class XlsFormatReaderTest {
      *        （本体の {@code LineSeparator.evaluate} が空文字列へ変換する）。
      * When : {@code read}。
      * Then : 本体が空文字をそのまま保持し、{@code normalizeDirectiveValue} が {@code "NONE"} シンボルへ
-     *        変換して FileDataBlock のディレクティブへ返す（仕様 DR-09 の NONE シンボル逆正規化）。
+     *        変換して FileDataBlock のディレクティブへ返す（NONE シンボルへの逆正規化）。
      */
     @Test
     public void readNormalizesRecordSeparatorEmptyValueToNoneSymbol() {

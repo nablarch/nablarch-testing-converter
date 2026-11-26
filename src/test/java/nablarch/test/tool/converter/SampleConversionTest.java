@@ -99,7 +99,7 @@ public class SampleConversionTest {
      * <p>
      * 上の {@link #convertsClimanSampleIncludingZeroRowTable} は出力されたことしか確かめない。
      * 本テストは、実プロジェクトのテストデータを Excel にしたとき、テスティングフレームワークが同じ意味に
-     * 読むことを確かめる（YAML→XLS 方向の品質担保）。変換ツールのリーダで読み戻して比べると、
+     * 読むことを確かめる（YAML→XLS 方向の確認）。変換ツールのリーダで読み戻して比べると、
      * 書き出しと読み戻しが同じ写し間違いをしたときに見逃すため、両側とも本体に読ませる。
      * </p>
      *

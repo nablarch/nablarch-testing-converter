@@ -53,8 +53,8 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * 本クラスは<b>件数の保存</b>を押さえる。記法⇄値の写像そのものは {@link XlsNotationSymmetryTest} の担当であり、
- * 特殊記法の表を全行・4 経路で押さえるのは別タスク（完了条件3）の担当である。
+ * 本クラスは<b>件数の保存</b>を押さえる。記法⇄値の写像そのものは {@link XlsNotationSymmetryTest} の担当である。
+ * 特殊記法の一覧全体を 4 経路で往復させる確認は {@link SpecialNotationRoundTripTest} が持つ。
  * </p>
  *
  * @author kiyobot

@@ -38,7 +38,7 @@ import org.junit.rules.TemporaryFolder;
  * <b>Excel 形式の出力についての振る舞い</b>を押さえるテスト。
  *
  * <p>
- * 既存の {@code XlsFormatWriterTest} が押さえているのは<b>既定値</b>の色である。本クラスが押さえるのは
+ * {@code XlsFormatWriterTest} が押さえているのは<b>既定値</b>の色である。本クラスが押さえるのは
  * <b>設定した値が実際に効くこと</b>と、<b>形式に固有で意味を持たない情報が往復で落ちること</b>である。
  * </p>
  *

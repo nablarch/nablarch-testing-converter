@@ -363,7 +363,7 @@ public class MarkerOnlyBlockConversionTest {
     /**
      * Given: 実データカラム {@code id} とマーカーカラム {@code [no]} を持つ {@code LIST_MAP} の実 {@code .xlsx}。
      * When : Excel → YAML へ変換する。
-     * Then : 変換後の YAML にマーカーカラムは残らない（従来どおり消える）。
+     * Then : 変換後の YAML にマーカーカラムは残らない（通常の扱いどおり消える）。
      *
      * <p>
      * 名前と値を保つのは<b>カラム名の行がマーカーカラムだけのブロックに限る</b>。

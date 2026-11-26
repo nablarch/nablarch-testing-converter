@@ -40,23 +40,24 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  * <ul>
  *   <li><b>データタイプ 2 件</b>: {@code EXPECTED_FIXED}／{@code EXPECTED_VARIABLE}
- *       （{@code XlsFormatWriterTest} に書くテストが無く、{@code RoundTripTest} 経由の間接的な担保しか無かった）</li>
+ *       （{@code XlsFormatWriterTest} にはこの 2 種を書くテストが 1 件も無く、本クラスのほかは
+ *       {@code RoundTripTest} 経由の間接的な担保しか無い）</li>
  *   <li><b>送信同期のデータタイプ 3 件</b>: {@code EXPECTED_REQUEST_BODY_MESSAGES}／
  *       {@code RESPONSE_HEADER_MESSAGES}／{@code RESPONSE_BODY_MESSAGES}。
- *       識別セルを固定するテストが Excel への書き出しに 1 件も無かった（詳細は該当セクションのコメント）</li>
+ *       Excel への書き出しで識別セルを固定するテストは、本クラスのほかに無い（詳細は該当セクションのコメント）</li>
  *   <li><b>中間モデルのフィールド 8 件</b>: {@code TestDataContainer.sections} 空／
  *       {@code TestDataSection.blocks} 空／{@code ColumnRowDataBlock.columnNames} 空／
  *       {@code ColumnRowDataBlock.rows} 空／{@code FileDataBlock.records} 空／
  *       {@code MessageDataBlock.directives} 値あり／{@code MessageDataBlock.records} 空／
  *       {@code RecordLayout.rows} 空。
- *       <b>{@code RecordLayout.fields} 空は本クラスの対象から外した。</b>
+ *       <b>{@code RecordLayout.fields} 空は本クラスの対象外である。</b>
  *       {@link RecordLayout} が<b>生成時点で</b>フィールド 0 件を拒否するため、{@link XlsFormatWriter} へ届かない
- *       （番人は {@code RecordLayoutTest#フィールドを1件も持たないレコードは生成できない} が担保する。
+ *       （この拒否は {@code RecordLayoutTest#フィールドを1件も持たないレコードは生成できない} が担保する。
  *       記法も YAML スキーマもフィールドを持たないレコードレイアウトを認めていない）</li>
  *   <li><b>件数 0 件 3 件</b>: セクション内ブロック数 0／ブロック内行数 0／ファイル内レコードレイアウト数 0</li>
  *   <li><b>件数 1 件 1 件</b>: セクション内ブロック数 1。
- *       シート全体の行数を見るアサートが {@code src/test} 全体で 0 件側の 1 か所しか無く、
- *       1 件側が空いていたため足した</li>
+ *       シート全体の行数を見るアサートは、ほかには {@code src/test} 全体で 0 件側の 1 か所しか無いため、
+ *       1 件側を本クラスで確かめる</li>
  * </ul>
  *
  * <p>
@@ -189,7 +190,7 @@ public class XlsFormatWriterModelTest {
     // 1 行の取り出し（line）は XlsFixture の static メソッドを使う（本ファイル冒頭で static import）。
 
     // ------------------------------------------------------------------ データタイプの欠け 2 件
-    // （3 件目の DataType.DEFAULT は中間モデルが生成時に拒否するようになり削除した）
+    // （DataType.DEFAULT のブロックは中間モデルが生成時に拒否するため、ここでは扱わない）
 
     /**
      * Given: ディレクティブと 1 レコード（型・長さあり）を持つ {@code EXPECTED_FIXED} のファイルブロック。
@@ -199,8 +200,8 @@ public class XlsFormatWriterModelTest {
      *
      * <p>
      * 担保する観点: データタイプ {@code EXPECTED_FIXED}。{@code XlsFormatWriterTest} には
-     * {@code EXPECTED_FIXED} を書くテストが 1 件も無く、{@code RoundTripTest#xls_expectedFixed_isPreserved}
-     * 経由の間接的な担保だけだった。
+     * {@code EXPECTED_FIXED} を書くテストが 1 件も無く、本クラスのほかは
+     * {@code RoundTripTest#xls_expectedFixed_isPreserved} 経由の間接的な担保しか無い。
      * </p>
      */
     @Test
@@ -231,16 +232,15 @@ public class XlsFormatWriterModelTest {
      * Then : 長さ行の有無が<b>データ種別だけで決まる</b>（固定長系は出る／可変長系は出ない）。
      *
      * <p>
-     * 導出前は長さ行の有無が引数の {@code fileType} で決まっていたため、識別セルに
-     * {@code SETUP_FIXED=…} と書きながら長さ行を書かない Excel を出せた。これは、固定長ファイルでは
-     * フィールド名称・データ型・フィールド長の 3 リストが同サイズで必須という記法に反する。導出後はファイル種別を外から渡せない。
+     * ファイル種別はデータ種別から導出し、外から渡せない。そのため、識別セルに {@code SETUP_FIXED=…} と
+     * 書きながら長さ行を書かない Excel は出ない。そのような Excel は、固定長ファイルでは
+     * フィールド名称・データ型・フィールド長の 3 リストが同サイズで必須という記法に反する。
      * </p>
      *
      * <p>
-     * <b>2 ブロックのレコードは長さだけが違う。</b>可変長系のブロックが長さを持つフィールド定義を
-     * 保持できなくなった（Excel への書き出しが可変長ファイルの長さを黙って落としていたため、
-     * 生成時に拒否するようにした）ため、
-     * <b>「長さを持つ同一のレコードを両方へ渡す」形はもはや組めない</b>
+     * <b>2 ブロックのレコードは長さだけが違う。</b>可変長系のブロックは、長さを持つフィールド定義を
+     * 生成時に拒否する（Excel への書き出しは可変長ファイルの長さを書かないため、黙って落ちるのを防ぐ）。
+     * そのため、<b>「長さを持つ同一のレコードを両方へ渡す」形は組めない</b>
      * （組めば {@code FileDataBlock} の生成が {@code IllegalArgumentException} で落ちる。
      * {@code FileDataBlockTest#フィールド長を持つフィールド定義は可変長系のデータ種別すべてで拒否される}）。
      * 本テストが主張したいのは<b>識別セルと長さ行が食い違わないこと</b>であり、それは長さの値ではなく
@@ -289,8 +289,8 @@ public class XlsFormatWriterModelTest {
      *
      * <p>
      * 担保する観点: データタイプ {@code EXPECTED_VARIABLE}。{@code XlsFormatWriterTest} には
-     * {@code EXPECTED_VARIABLE} を書くテストが 1 件も無く、
-     * {@code RoundTripTest#xls_expectedVariable_isPreserved} 経由の間接的な担保だけだった。
+     * {@code EXPECTED_VARIABLE} を書くテストが 1 件も無く、本クラスのほかは
+     * {@code RoundTripTest#xls_expectedVariable_isPreserved} 経由の間接的な担保しか無い。
      * </p>
      */
     @Test
@@ -318,9 +318,9 @@ public class XlsFormatWriterModelTest {
      * 以下 3 件は EXPECTED_REQUEST_BODY_MESSAGES／RESPONSE_HEADER_MESSAGES／RESPONSE_BODY_MESSAGES の
      * 識別セル（マーカー文字列）を 1 タイプ 1 メソッドで固定する。
      *
-     * 追加前、この 3 タイプを Excel への書き出しで通していたのは XlsFormatWriterTest#writesSequenceNoForAllSendSyncTypes
-     * だけで、同メソッドがアサートするのはデータ行の列 0 の連番 "1"（4 タイプ共通の値）であり、
-     * タイプを区別する出力は 1 つも固定していなかった。往復テスト（RoundTripTest）は中間モデルを起点に
+     * ほかにこの 3 タイプを Excel への書き出しで通すのは XlsFormatWriterTest#writesSequenceNoForAllSendSyncTypes
+     * だけである。同メソッドがアサートするのはデータ行の列 0 の連番 "1"（4 タイプ共通の値）であり、
+     * タイプを区別する出力は 1 つも固定していない。往復テスト（RoundTripTest）は中間モデルを起点に
      * 中間モデルへ戻すため、書きと読みが同じ誤りを持つと通ってしまい、担保にならない。
      *
      * 粒度は XlsFormatWriterTest#writesSendSyncMessageWithSequenceNo（EXPECTED_REQUEST_HEADER_MESSAGES）に揃え、
@@ -530,7 +530,7 @@ public class XlsFormatWriterModelTest {
      * 担保する観点: {@code MessageDataBlock.directives} 値あり。
      * {@code XlsFormatWriterTest} の {@code new MessageDataBlock(...)} は 6 箇所すべてで
      * ディレクティブが空 Map であり、値ありの版面（ディレクティブ行が FW 制御ヘッダ行より<b>上</b>に
-     * 出ること）は 1 件も通っていなかった。
+     * 出ること）はほかに 1 件も通っていない。
      * </p>
      */
     @Test
@@ -584,7 +584,7 @@ public class XlsFormatWriterModelTest {
         assertThat("データ行は書かれない", sheet.getRow(4), is(nullValue()));
     }
 
-    // ------------------------------------------------------------------ E-1(1 件)
+    // ------------------------------------------------------------------ 件数 1 件
 
     /**
      * Given: ブロックを 1 件だけ持つセクション（カラム名 2 件・データ行 1 行のテーブル）。

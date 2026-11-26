@@ -41,7 +41,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>YAML の書き出しについては上位層の既存テストが衝突検査を通している。</b>衝突を検査するのは
+ * <b>YAML の書き出しについては上位層のテストが衝突検査を通している。</b>衝突を検査するのは
  * {@code TestDataConverter#checkOverwrite} で、{@code request.isOverwrite()} が偽のとき
  * {@code target.outputPaths(...)} が返すパスの存在を見て {@code ConverterException} を送出する。
  * {@code TestDataConverterTest#failsOnExistingOutputWhenOverwriteFalse} と
@@ -58,7 +58,7 @@ import org.junit.rules.TemporaryFolder;
  *
  * <p>
  * 出力先不在は<b>例外にならない</b>。{@link YamlFormatWriter#write} が
- * {@code Files.createDirectories} でディレクトリを作るためである。既存の
+ * {@code Files.createDirectories} でディレクトリを作るためである。
  * {@code YamlFormatWriterTest#write_ioError_throwsUncheckedIOException} が扱うのは
  * 「親に通常ファイルが居座り<b>ディレクトリを作れない</b>」ケースであり、別の入力である。
  * </p>

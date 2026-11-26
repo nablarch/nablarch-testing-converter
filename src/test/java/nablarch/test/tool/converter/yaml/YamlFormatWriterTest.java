@@ -132,13 +132,10 @@ public class YamlFormatWriterTest {
     // ------------------------------------------------------------------------
 
     /**
-     * <b>本メソッドは {@code serializeFile_fixedWithDirectivesAndOmittedLength} から書き直した。</b>
-     * 旧版は固定長ファイルの 2 レコード目に {@code length} を持たないフィールドを置き、
-     * {@code - {name: "f2", type: "数値"}} と<b>長さを落として書かれる</b>ことを緑で固定していた。
-     * これは「固定長ファイル・電文でフィールド長 {@code null} のフィールド定義が黙って長さ無しで書き出される」
-     * 不具合そのものであり（NTF の記法は固定長ではフィールド名称・データ型・フィールド長の 3 リストが
-     * 同サイズで必須と定める）、番人（固定長ファイル・電文で {@code length} が
-     * {@code null} なら送出）と両立しないため、長さを与えた形へ改めた。
+     * <b>固定長ファイルなので、どのフィールドにも {@code length} を与えてある。</b>
+     * NTF の記法は、固定長ではフィールド名称・データ型・フィールド長の 3 リストが同サイズで必須と定める。
+     * 中間モデルも、固定長ファイル・電文で {@code length} が {@code null} のフィールド定義を生成時に拒否する。
+     * そのため、長さを落とした固定長のフィールドは入力として作れない。
      * {@code length} 省略の担保は可変長ファイルの
      * {@link #serializeFile_variableOmitsDirectivesAndRecordTypeAndLength} が持つ。
      */
@@ -566,10 +563,9 @@ public class YamlFormatWriterTest {
     }
 
     /**
-     * <b>{@code f2} のフィールド長は {@code null} から {@code "5"} へ改めた。</b>
-     * 旧版は固定長ファイルで {@code length} を持たないフィールドが往復しても {@code null} のまま残ることを
-     * 緑で固定しており、番人（固定長ファイル・電文で {@code length} が {@code null} なら送出）と
-     * 両立しなかったためである。{@code length} 省略の担保は可変長ファイルの
+     * <b>固定長ファイルなので、{@code f2} にもフィールド長 {@code "5"} を与えてある。</b>
+     * 中間モデルは、固定長ファイル・電文で {@code length} が {@code null} のフィールド定義を生成時に拒否する。
+     * {@code length} 省略の担保は可変長ファイルの
      * {@link #serializeFile_variableOmitsDirectivesAndRecordTypeAndLength} が持つ。
      */
     @Test

@@ -45,11 +45,11 @@ import org.junit.rules.TemporaryFolder;
  * <b>実 {@code .xlsx} を入力に</b>固定するテスト。
  *
  * <p>
- * {@code XlsFormatReaderTest}（既存 33 件）は内部 Fake リーダに {@code List<List<String>>} の canned 行を
+ * {@code XlsFormatReaderTest} は内部 Fake リーダに {@code List<List<String>>} の canned 行を
  * 与えるため、実セル → 文字列行の区間を通らない。本クラスは {@link XlsFixture} が POI で組み立てた
  * 実 {@code .xlsx} を本番配線の {@link XlsFormatReader}（{@code PoiXlsReader}）へ食わせる。
- * Excel 上の記法と入力値は既存 33 件（および {@code RoundTripTest}）を参考にしており、混在シート・送信同期の
- * 入力はほぼそのまま移植したものである。組み直したのは<b>入力経路</b>（実 {@code .xlsx} → 本番配線）と
+ * Excel 上の記法と入力値は {@code XlsFormatReaderTest}（および {@code RoundTripTest}）と揃えてあり、
+ * 混在シート・送信同期の入力はほぼ同じである。違うのは<b>入力経路</b>（実 {@code .xlsx} → 本番配線）と
  * アサーション対象であって、記法そのものではない。
  * </p>
  *
@@ -941,7 +941,7 @@ public class XlsFormatReaderRealFileTest {
      * {@code "no"} が入る。この値は Excel へ書き戻す際に
      * メタ列ヘッダ {@code no} を再生するのに使われ、実 {@code .xlsx} → 中間モデル → 実 {@code .xlsx} →
      * 中間モデルで安定する（{@code null} だとヘッダが失われて往復が壊れる）。
-     * すなわち本経路では load-bearing であり、既存テスト
+     * すなわち本経路では load-bearing であり、ほかのテスト
      * {@code XlsFormatReaderTest#readPreservesErrorModeRowInSendSyncMessage} の判定（良性）と一致する。
      * </p>
      */
@@ -1132,8 +1132,8 @@ public class XlsFormatReaderRealFileTest {
      * 「レコード種別（省略時は {@code null}。FW_HEADER 等もそのまま保持）」が省略時の表現を
      * {@code null} と定めており、YAML 経路も {@code null} を入れる
      * （{@code YamlFormatReaderTest#readFile_recordTypeOmitted_keepsNullRecordType}）。
-     * 実 {@code .xlsx} 経路ではセル値が空文字として読まれるため以前は {@code null} にならず、
-     * Excel 由来の省略が YAML に {@code record_type: ""} として現れていた。
+     * 実 {@code .xlsx} 経路ではセル値が空文字として読まれるので、空文字を {@code null} にそろえる
+     * （そろえないと、Excel 由来の省略が YAML に {@code record_type: ""} として現れる）。
      * </p>
      */
     @Test
