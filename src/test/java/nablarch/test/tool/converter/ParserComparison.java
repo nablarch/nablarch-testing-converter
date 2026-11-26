@@ -51,6 +51,8 @@ import nablarch.test.tool.converter.reader.GroupIdNotation;
  * <p>
  * 比べるのは、シートのすべてのブロックである。
  * 電文は、本文に加えて、{@code MESSAGE} の FW 制御ヘッダと、同期応答メッセージ送信の電文のリクエスト ID も比べる。
+ * グループ ID のある同期応答メッセージ送信の電文は、グループで読んだ結果に加えて、識別子で読んだ結果も比べる
+ * （{@link Query}）。
  * どのパーサ（Excel 用か YAML 用か）で、どこから読むかは、比べる側（{@link Side}）で決める。
  * 2 つの側の取得元パスが同じだと、両方の側が同じ形式のパーサの場合は、同じファイルを読んで必ず一致してしまう。
  * そのため、取得元パスが同じ場合は例外にする。
@@ -475,9 +477,11 @@ final class ParserComparison {
      * @param left            比べる側の一方
      * @param right           比べる側のもう一方
      * @param registered      このシートの、ブロックの登録（ブロック → 期待）。登録の無いブロックは、両方の側の結果が
-     *                        同じで、例外にならず、空でもないことを期待する
+     *                        同じで、例外にならず、空でもないことを期待する。識別子で問い合わせるブロックの期待は、
+     *                        グループ ID の無い見出しで登録する
      * @param differences     違いを足す一覧
-     * @return 比べたブロック
+     * @return 比べたブロック。グループ ID のある同期応答メッセージ送信の電文は、識別子で問い合わせたブロック
+     *         （グループ ID は空）も入る（{@link Query#of}）
      * @throws IllegalArgumentException 2 つの側の取得元パスが同じ場合
      */
     static Set<Block> compareSheet(String excelDir, String resource, Side left, Side right,
@@ -490,17 +494,18 @@ final class ParserComparison {
         compareExistence(leftParser, left, rightParser, right, resource, true, differences);
         Set<Block> blocks = new LinkedHashSet<>();
         for (Header header : headers) {
-            Query query = new Query(header);
-            if (!blocks.add(query.block)) {
-                continue;
-            }
-            Outcome fromLeft = query.read(leftParser, left.dir, resource);
-            Outcome fromRight = query.read(rightParser, right.dir, resource);
-            Expectation expected = registered.getOrDefault(query.block, Expectation.SAME);
-            if (!expected.holds(fromLeft, fromRight)) {
-                String note = expected == Expectation.SAME ? "" : "（登録した期待: " + expected + "）";
-                differences.add(resource + " " + query.block + note
-                        + results(left, fromLeft.text, right, fromRight.text));
+            for (Query query : Query.of(header)) {
+                if (!blocks.add(query.block)) {
+                    continue;
+                }
+                Outcome fromLeft = query.read(leftParser, left.dir, resource);
+                Outcome fromRight = query.read(rightParser, right.dir, resource);
+                Expectation expected = registered.getOrDefault(query.block, Expectation.SAME);
+                if (!expected.holds(fromLeft, fromRight)) {
+                    String note = expected == Expectation.SAME ? "" : "（登録した期待: " + expected + "）";
+                    differences.add(resource + " " + query.block + note
+                            + results(left, fromLeft.text, right, fromRight.text));
+                }
             }
         }
         return blocks;
@@ -596,12 +601,14 @@ final class ParserComparison {
 
     /**
      * 元の Excel のブックにある 1 シートの、すべてのブロックを 1 つのパーサで読み、例外になったものの根本の原因を返す。
+     * ブロックは、{@link #compareSheet} と同じ問い合わせ（{@link Query#of}）で読む。
      * 呼ぶ前に、{@link #loadDefaultDirectives} で既定のディレクティブを置いておく。
      *
      * @param excelDir 元の Excel のブックのディレクトリ（読むブロックの一覧と {@link DbInfo} を作るのに使う）
      * @param resource リソース名
      * @param side     読む側
-     * @return 例外になったブロックの、根本の原因（ブロックの順）
+     * @return 問い合わせ（{@link Query#of}）ごとの、例外になったものの根本の原因（見出しの順）。グループで読んでも
+     *         識別子で読んでも同じブロックが読まれる場合は、同じブロックの例外が 2 件入る
      */
     static List<Throwable> failures(String excelDir, String resource, Side side) {
         List<Header> headers = Header.scan(excelDir, resource);
@@ -609,13 +616,14 @@ final class ParserComparison {
         Set<Block> blocks = new LinkedHashSet<>();
         List<Throwable> failures = new ArrayList<>();
         for (Header header : headers) {
-            Query query = new Query(header);
-            if (!blocks.add(query.block)) {
-                continue;
-            }
-            Throwable failure = query.read(parser, side.dir, resource).failure;
-            if (failure != null) {
-                failures.add(failure);
+            for (Query query : Query.of(header)) {
+                if (!blocks.add(query.block)) {
+                    continue;
+                }
+                Throwable failure = query.read(parser, side.dir, resource).failure;
+                if (failure != null) {
+                    failures.add(failure);
+                }
             }
         }
         return failures;
@@ -1069,6 +1077,9 @@ final class ParserComparison {
      * 同期応答メッセージ送信の電文は、本体と同じ API で問い合わせる。グループ ID のあるものは、リクエスト単体テスト
      * （{@code RequestTestingSendSyncSupport}）と同じく {@code getSendSyncMessage} で、グループ ID の無いものは、
      * 取引単体テスト（{@code SendSyncSupport}）と同じく {@code getMessageWithoutCache} でリクエスト ID を指定して問い合わせる。
+     * グループ ID のあるものは、見出しの識別子をリクエスト ID として、{@code getMessageWithoutCache} でも
+     * 問い合わせる（{@link #of}）。この API はグループ ID を問わないため、グループ ID のある電文も、取引単体テストの
+     * 読み方で読まれうる。
      * </p>
      */
     private static final class Query {

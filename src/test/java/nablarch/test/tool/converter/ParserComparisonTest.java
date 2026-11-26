@@ -5,7 +5,11 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
 
+import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,7 +18,15 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import nablarch.core.repository.SystemRepository;
 
 import nablarch.test.core.reader.DataType;
 import nablarch.test.core.util.generator.BasicJapaneseCharacterGenerator;
@@ -36,6 +48,10 @@ import nablarch.test.tool.converter.ParserComparison.Side;
  * </p>
  */
 public class ParserComparisonTest {
+
+    /** 比べるブックの置き場 */
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     /** 期待する例外 */
     private static final Failure FAILURE = new Failure(IllegalArgumentException.class, "bad value");
@@ -393,5 +409,96 @@ public class ParserComparisonTest {
      */
     private static Set<Block> blocks(Block... blocks) {
         return new LinkedHashSet<>(Arrays.asList(blocks));
+    }
+
+    /**
+     * Given: 応答電文の本文 {@code [b]=X}（値 x1）・{@code [a]=X}（値 x2）の順に並んだ Excel と、2 つの順を逆にした
+     *        Excel。グループで読む結果はどちらも同じで、グループ ID を問わず識別子で読む結果だけが違う。
+     * When : 2 つの Excel を、Excel 用のパーサで比べる（{@code compareSheet}）。
+     * Then : 識別子で問い合わせたブロック（グループ ID は空、識別子 X）の違いを足す。グループで問い合わせたブロックは
+     *        違いにしない。比べたブロックには、識別子で問い合わせたブロックも入る。
+     */
+    @Test
+    public void compareSheetAlsoComparesGroupedSendSyncMessagesByIdentifier() throws IOException {
+        // Given
+        Path left = folder.newFolder("left").toPath();
+        Path right = folder.newFolder("right").toPath();
+        writeSendSyncBook(left, new String[][] {{"[b]", "X", "x1", "5"}, {"[a]", "X", "x2", "5"}});
+        writeSendSyncBook(right, new String[][] {{"[a]", "X", "x2", "5"}, {"[b]", "X", "x1", "5"}});
+        List<String> differences = new ArrayList<>();
+
+        // When
+        Set<Block> compared;
+        ParserComparison.loadDefaultDirectives();
+        try {
+            compared = ParserComparison.compareSheet(left.toString(), "Book/sheet",
+                    new Side("left", ParserComparison::excelParser, left.toString()),
+                    new Side("right", ParserComparison::excelParser, right.toString()),
+                    Collections.<Block, Expectation>emptyMap(), differences);
+        } finally {
+            SystemRepository.clear();
+        }
+
+        // Then
+        assertThat("違いの件数", differences.size(), is(1));
+        assertThat(differences.get(0), containsString("RESPONSE_BODY_MESSAGES groupId=[] id=[X]"));
+        assertThat(compared, is(blocks(
+                new Block(DataType.RESPONSE_BODY_MESSAGES, "b", ""),
+                new Block(DataType.RESPONSE_BODY_MESSAGES, "", "X"),
+                new Block(DataType.RESPONSE_BODY_MESSAGES, "a", ""))));
+    }
+
+    /**
+     * Given: 応答電文の本文 {@code [a]=X}・{@code [b]=Q}・{@code [a]=Y} の順に並んだ Excel。{@code [a]=Y} は、
+     *        間に {@code [b]=Q} が挟まるのでグループとしては読まれず、識別子でだけ読まれる。このブロックだけ、
+     *        フィールドの長さに数値でない値（{@code abc}）を書いてあり、読むと例外になる。
+     * When : 例外になったブロックの根本の原因を集める（{@code failures}）。
+     * Then : 識別子でだけ読まれる {@code [a]=Y} の例外を、1 件集める。
+     */
+    @Test
+    public void failuresIncludeBlockReadOnlyByIdentifier() throws IOException {
+        // Given
+        Path dir = folder.newFolder("book").toPath();
+        writeSendSyncBook(dir, new String[][] {
+                {"[a]", "X", "x", "5"}, {"[b]", "Q", "q", "5"}, {"[a]", "Y", "y", "abc"}});
+
+        // When
+        List<Throwable> failures;
+        ParserComparison.loadDefaultDirectives();
+        try {
+            failures = ParserComparison.failures(dir.toString(), "Book/sheet",
+                    new Side("excel", ParserComparison::excelParser, dir.toString()));
+        } finally {
+            SystemRepository.clear();
+        }
+
+        // Then
+        assertThat("例外の件数", failures.size(), is(1));
+        assertThat(failures.get(0).getClass().getName(), is(NumberFormatException.class.getName()));
+    }
+
+    /**
+     * 応答電文の本文（1 フィールド・1 行）のブロックを並べたシート {@code sheet} を、ブック {@code Book.xlsx} に書く。
+     *
+     * @param dir    書き先のディレクトリ
+     * @param blocks ブロックごとの、括弧を付けたグループ ID・識別子・値・フィールドの長さ
+     * @throws IOException 書けない場合
+     */
+    private static void writeSendSyncBook(Path dir, String[][] blocks) throws IOException {
+        Workbook workbook = new XSSFWorkbook();
+        Sheet sheet = workbook.createSheet("sheet");
+        try (OutputStream out = Files.newOutputStream(dir.resolve("Book.xlsx"))) {
+            int r = 0;
+            for (String[] block : blocks) {
+                for (String[] cells : new String[][] {{"RESPONSE_BODY_MESSAGES" + block[0] + "=" + block[1]},
+                        {"text-encoding", "UTF-8"}, {"no", "f1"}, {"", "半角英字"}, {"", block[3]}, {"1", block[2]}}) {
+                    Row row = sheet.createRow(r++);
+                    for (int c = 0; c < cells.length; c++) {
+                        row.createCell(c).setCellValue(cells[c]);
+                    }
+                }
+            }
+            workbook.write(out);
+        }
     }
 }
