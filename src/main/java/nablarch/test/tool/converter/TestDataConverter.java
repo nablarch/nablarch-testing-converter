@@ -11,11 +11,18 @@ import java.util.logging.Logger;
 import nablarch.test.tool.converter.model.TestDataContainer;
 
 /**
- * テストデータ変換ツールの入口。
+ * テストデータの変換を実行する、変換ツールの内部の呼び出し口。
  *
  * <p>
- * 入力ディレクトリ配下の各リソースを中間モデル（{@link TestDataContainer}）経由で変換先形式へ書き出す。
- * 形式固有の処理は {@link FormatHandler} へ委譲する。
+ * Maven プラグイン（{@link ConverterMojo}）が、変換リクエスト（{@link ConversionRequest}）を組み立てて
+ * {@link #convert(ConversionRequest)} を呼ぶ。利用者に Java API として提供するものではない
+ * （利用者には Maven プラグインだけを提供する）。
+ * </p>
+ *
+ * <p>
+ * 入力ディレクトリ配下の変換元（Excel 形式ではブック、YAML 形式ではディレクトリ）を 1 つずつ読み、中間モデル
+ * （{@link TestDataContainer}）を経由して、変換先の形式で出力ディレクトリ配下へ書き出す。形式ごとの処理は
+ * {@link FormatHandler} に任せる。
  * </p>
  *
  * @author kiyobot
@@ -30,13 +37,21 @@ public final class TestDataConverter {
     }
 
     /**
-     * 変換元・変換先の形式と入出力ディレクトリだけを指定する簡易入口。
+     * 変換元・変換先の形式と入出力ディレクトリだけを指定して変換する、簡易な入口。
+     *
+     * <p>
+     * ほかの項目は既定値になる（上書きを禁止する〔出力先にファイルがあれば例外〕、全件を対象にする、ファイルも
+     * シートも除外しない、Excel 出力整形設定は {@code ExcelFormatConfig#defaults()}）。
+     * </p>
      *
      * @param from   変換元形式
      * @param to     変換先形式
      * @param input  入力ディレクトリ
      * @param output 出力ディレクトリ
      * @return 変換したコンテナ（テストクラス相当）の件数
+     * @throws IllegalArgumentException 引数のどれかが {@code null} の場合
+     * @throws ConverterException       {@link #convert(ConversionRequest)} が投げる場合と同じ条件の場合
+     * @throws UncheckedIOException     {@link #convert(ConversionRequest)} が投げる場合と同じ条件の場合
      */
     public static int convert(DataFormat from, DataFormat to, Path input, Path output) {
         return convert(new ConversionRequest.Builder()
@@ -48,12 +63,22 @@ public final class TestDataConverter {
     }
 
     /**
-     * 変換リクエストを解釈して変換を実行する共通入口。
+     * 変換リクエストに従って変換する。Maven プラグインが呼ぶ入口である。
      *
-     * @param request 変換リクエスト
+     * <p>
+     * 変換元（Excel 形式ではブック、YAML 形式ではディレクトリ）ごとに、読み込み、出力先を検証し、書き出す。
+     * これを繰り返す。途中で例外になった場合、それまでに書き出したファイルは残る（例外になった変換元の、
+     * 書きかけのファイルが残ることもある）。テストデータの中身が不正で読めない・書けない場合は、中間モデルや
+     * 形式ごとの処理が投げる実行時例外（{@link IllegalArgumentException} など）をそのまま投げる。
+     * </p>
+     *
+     * @param request 変換リクエスト（{@code null} 不可）
      * @return 変換したコンテナ（テストクラス相当）の件数
-     * @throws ConverterException 入力ディレクトリが存在しない／出力が入力のファイル自身になる／
-     *                            出力先に同名の {@code .xls} がある／上書き禁止下で出力が衝突した場合
+     * @throws ConverterException   入力ディレクトリが存在しない／入力に同じ名前の Excel 形式のブック
+     *                              （{@code .xls} と {@code .xlsx}）が並んでいる／Excel 形式のブックを開けない／
+     *                              出力が入力のファイル自身になる／出力先に同名の {@code .xls} がある／
+     *                              上書き禁止下で出力が衝突した場合
+     * @throws UncheckedIOException ファイルを一覧・比較・読み書きできない場合
      */
     public static int convert(ConversionRequest request) {
         FormatHandler source = request.getSourceFormat().handler();

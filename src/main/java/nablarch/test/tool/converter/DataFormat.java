@@ -1,7 +1,8 @@
 package nablarch.test.tool.converter;
 
 /**
- * 変換ツールが扱うテストデータ形式。
+ * 変換ツールが扱うテストデータ形式。変換ツールの内部で使う（利用者に Java API として提供するものではない）。
+ * Maven プラグイン（{@link ConverterMojo}）は、パラメータの識別子から {@link #fromArgument} で形式を決める。
  *
  * @author kiyobot
  */

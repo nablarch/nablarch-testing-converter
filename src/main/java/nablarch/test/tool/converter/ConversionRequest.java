@@ -8,10 +8,11 @@ import java.util.List;
 import nablarch.test.tool.converter.xls.ExcelFormatConfig;
 
 /**
- * 1 回の変換の意図を表す不変リクエスト。
+ * 1 回の変換の意図を表す不変リクエスト。変換ツールの内部で使う（利用者に Java API として提供するものではない）。
  *
  * <p>
- * {@link Builder} で組み立て、{@link TestDataConverter#convert(ConversionRequest)} に渡す。
+ * Maven プラグイン（{@link ConverterMojo}）が、パラメータから {@link Builder} でこのリクエストを組み立て、
+ * {@link TestDataConverter#convert(ConversionRequest)} に渡す。
  * 同一形式（{@code XLS→XLS}／{@code YAML→YAML}）も許容する（往復検証に用いるため）。
  * </p>
  *
