@@ -43,15 +43,6 @@ public enum DataFormat {
     }
 
     /**
-     * 引数・設定値で用いる識別子を返す。
-     *
-     * @return 識別子（{@code "xls"} または {@code "yaml"}）
-     */
-    public String getArgument() {
-        return argument;
-    }
-
-    /**
      * 識別子（{@code "xls"}／{@code "yaml"}）から形式を解決する。
      *
      * @param argument 識別子（前後空白は許容せず厳密一致）
