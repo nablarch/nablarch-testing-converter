@@ -382,6 +382,40 @@ public class XlsFormatReaderInvalidInputTest {
     // ------------------------------------------------------------------ シート不在
 
     /**
+     * Given: グループ ID に {@code =} を含むマーカー（{@code SETUP_TABLE[a=b]=FOO}・{@code LIST_MAP[x=y]=ID1}）の
+     *        どちらかだけを持つ実 {@code .xlsx}。
+     * When : 実 {@code .xlsx} を {@code read}。
+     * Then : どちらも {@link IllegalArgumentException} で止まり、メッセージにマーカーの原文が入る。
+     *
+     * <p>
+     * グループ ID に {@code =} を含む値は禁止されている（YAML 形式ではスキーマが拒否する）。本体は最初の
+     * {@code =} より後ろを識別子として読むため、止めないと、テーブルのブロックは黙って落ち、{@code LIST_MAP} は
+     * 識別子が化けて（{@code y]=ID1}）変換される。
+     * </p>
+     */
+    @Test
+    public void failsWhenGroupIdContainsEqualsSignInRealBook() {
+        // Given
+        book("eqTable").row(text("SETUP_TABLE[a=b]=FOO"))
+                .row(text("ID"))
+                .row(text("1"))
+                .writeTo(dir());
+        book("eqListMap").row(text("LIST_MAP[x=y]=ID1"))
+                .row(text("K"))
+                .row(text("v"))
+                .writeTo(dir());
+
+        // When / Then
+        for (String[] bookAndMarker : new String[][] {
+                {"eqTable", "SETUP_TABLE[a=b]=FOO"}, {"eqListMap", "LIST_MAP[x=y]=ID1"}}) {
+            IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                    () -> read(bookAndMarker[0]));
+            assertThat(thrown.getMessage(), containsString("group ID must not contain '='"));
+            assertThat(thrown.getMessage(), containsString("marker=[" + bookAndMarker[1] + "]"));
+        }
+    }
+
+    /**
      * Given: {@code SETUP_TABLE} を 1 件持つ実 {@code .xlsx}。
      * When : 存在しないシート名を指定して {@code read}。
      * Then : {@code IllegalArgumentException}（本体 {@code PoiXlsReader#open}）が送出される。

@@ -219,13 +219,27 @@ public class XlsParserAccessor {
     /**
      * リソース内の全データブロックのヘッダ（データタイプ・グループ ID・識別子）を記述順に列挙する。
      *
+     * <p>
+     * グループ ID に {@code =} を含むマーカー行（{@code SETUP_TABLE[a=b]=FOO}）があれば、変換を止める。グループ ID に
+     * {@code =} を含む値は禁止されている（YAML 形式ではスキーマが拒否する）。本体は最初の {@code =} より後ろを
+     * 識別子として読むため、このブロックは本体にも意図どおりには読まれず、変換すると黙って落ちるか、識別子が
+     * 化ける。
+     * </p>
+     *
      * @param path     取得元パス
      * @param resource 取得元リソース名
      * @return ブロックヘッダ一覧（記述順。マーカー行が無ければ空）
+     * @throws IllegalArgumentException グループ ID に {@code =} を含むマーカー行がある場合
      */
     public List<BlockHeader> readHeaders(String path, String resource) {
         HeaderCollector collector = new HeaderCollector(reader);
         collector.parse(path, resource, "", false); // 変換器経路: 本体静的キャッシュを汚染しない
+        if (collector.groupIdWithEquals != null) {
+            // 本体の解析の外で投げる（中で投げると、本体が別の例外に包むため）。
+            throw new IllegalArgumentException("group ID must not contain '=' (the testing framework reads the text"
+                    + " after the first '=' as the identifier). resource=[" + resource + "] marker=["
+                    + collector.groupIdWithEquals + "]");
+        }
         return collector.getResult();
     }
 
@@ -353,6 +367,35 @@ public class XlsParserAccessor {
     }
 
     /**
+     * マーカー行の先頭セルのグループ ID に {@code =} が含まれるかを判定する。{@code [} で始まり、最初の {@code ]=}
+     * より前に {@code =} がある場合（{@code SETUP_TABLE[a=b]=FOO}・{@code SETUP_TABLE[a=b]]=X}）である。
+     *
+     * <p>
+     * 本体は、グループで読むとき、{@code データタイプ[g]=} で始まるかを前方一致で比べるので、先頭セルの中の
+     * {@code ]=} のどれかで区切った {@code g} を指定されれば、このブロックを読む。2 つ目以降の {@code ]=} で
+     * 区切った {@code g} には必ず {@code =} が入る（禁止値）ので、最初の {@code ]=} より前を正しいグループ ID と
+     * みなす。グループで読むデータタイプ（テーブル・ファイル、およびリクエスト単体テストでの
+     * 同期応答メッセージ送信の電文）では、本体は、グループ ID（{@code a=b} など）で問い合わせたときにこのブロックを
+     * 読む（識別子は最初の {@code =} より後ろになる）。一方、変換ツールは最初の {@code =} で切ってグループ ID を
+     * 読むため、ブロックを落とす。
+     * 識別子で読むデータタイプ（{@code LIST_MAP}・{@code MESSAGE}）は、本体も変換ツールも最初の {@code =} より後ろを
+     * 識別子として読むので食い違わないが、グループ ID に {@code =} を含む値は禁止されている（YAML 形式では
+     * スキーマが拒否する）ので、同じく止める。
+     * {@code ]=} を含まない崩れた形（{@code SETUP_TABLE[g1=USERS}）は、本体のグループの問い合わせ
+     * （{@code データタイプ[グループID]=}）と前方一致しないので本体も読まず、止めない。
+     * </p>
+     *
+     * @param type      先頭セルから判定済みのデータタイプ（{@link DataType#DEFAULT} 以外）
+     * @param firstCell マーカー行の先頭セル
+     * @return グループ ID に {@code =} が含まれる場合は {@code true}
+     */
+    private static boolean groupIdContainsEquals(DataType type, String firstCell) {
+        String afterName = firstCell.substring(type.getName().length());
+        int close = afterName.indexOf("]=");
+        return afterName.startsWith("[") && close > 0 && afterName.substring(1, close).indexOf('=') >= 0;
+    }
+
+    /**
      * 送信同期メッセージの本文（固定長ファイル）をグループ単位で収集する。
      * 本体の {@link GroupMessageParser} は結果を {@link MessagePool} に包み本文を取り出せないため、
      * 同じ構成で本文をそのまま返す。
@@ -398,6 +441,9 @@ public class XlsParserAccessor {
         /** 収集したヘッダ（記述順） */
         private final List<BlockHeader> headers = new ArrayList<>();
 
+        /** グループ ID に {@code =} を含む最初のマーカー行の先頭セル（無ければ {@code null}） */
+        private String groupIdWithEquals;
+
         /**
          * コンストラクタ。
          *
@@ -420,6 +466,9 @@ public class XlsParserAccessor {
                 if (groupId == null) {
                     // マーカー行でない
                     continue;
+                }
+                if (groupIdWithEquals == null && groupIdContainsEquals(type, first)) {
+                    groupIdWithEquals = first;
                 }
                 String identifier = getTypeValue(line);
                 headers.add(new BlockHeader(type, groupId, identifier));

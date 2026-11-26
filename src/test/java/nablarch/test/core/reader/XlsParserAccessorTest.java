@@ -823,6 +823,130 @@ public class XlsParserAccessorTest {
     }
 
     /**
+     * Given: グループ ID に {@code =} を含むマーカー（{@code SETUP_TABLE[a=b]=FOO}）。
+     * When : {@code readHeaders} を呼ぶ。
+     * Then : {@link IllegalArgumentException} で止まる。
+     *
+     * <p>担保：{@code groupIdContainsEquals} の「角括弧の中に {@code =} がある」側。</p>
+     */
+    @Test
+    public void readHeadersRejectsEqualsSignInGroupId() {
+        // Given
+        String resource = "readHeadersRejectsEqualsSignInGroupId";
+        List<List<String>> lines = new ArrayList<List<String>>();
+        lines.add(row("SETUP_TABLE[a=b]=FOO"));
+        lines.add(row("ID"));
+        lines.add(row("1"));
+        XlsParserAccessor accessor = new XlsParserAccessor(
+                new FakeTestDataReader().put(resource, lines));
+
+        // When
+        try {
+            accessor.readHeaders(DIR, resource);
+            fail("IllegalArgumentException が送出されるべき");
+        } catch (IllegalArgumentException e) {
+            // Then
+            assertThat(e.getMessage().contains("marker=[SETUP_TABLE[a=b]=FOO]"), is(true));
+        }
+    }
+
+    /**
+     * Given: グループ ID に {@code =} を含むマーカーを、正しいブロックの後ろ（同じシートの 2 つ目のブロック）に置いた
+     *        シート。データタイプ（ファイル・電文・同期応答メッセージ送信の電文）と、角括弧の中の形
+     *        （{@code [=]}・{@code [a=b=c]}・{@code [a=b]]}・{@code [a]b=c]}）を変えて試す。
+     * When : {@code readHeaders} を呼ぶ。
+     * Then : どれも {@link IllegalArgumentException} で止まり、メッセージにそのマーカーの原文が入る。
+     */
+    @Test
+    public void readHeadersRejectsEqualsSignInGroupIdOfAnyDataTypeAndPosition() {
+        for (String marker : new String[] {"SETUP_FIXED[a=b]=f.dat", "MESSAGE[a=b]=RM01",
+                "EXPECTED_REQUEST_HEADER_MESSAGES[a=b]=REQ", "SETUP_TABLE[=]=X", "SETUP_TABLE[a=b=c]=X",
+                "SETUP_TABLE[a=b]]=X", "SETUP_TABLE[a]b=c]=X"}) {
+            // Given
+            String resource = "readHeadersRejectsEqualsSignInGroupIdOfAnyDataTypeAndPosition" + marker;
+            List<List<String>> lines = new ArrayList<List<String>>();
+            lines.add(row("SETUP_TABLE[g1]=OK"));
+            lines.add(row("ID"));
+            lines.add(row("1"));
+            lines.add(row(marker));
+            lines.add(row("ID"));
+            lines.add(row("1"));
+            XlsParserAccessor accessor = new XlsParserAccessor(
+                    new FakeTestDataReader().put(resource, lines));
+
+            // When
+            try {
+                accessor.readHeaders(DIR, resource);
+                fail("IllegalArgumentException が送出されるべき: " + marker);
+            } catch (IllegalArgumentException e) {
+                // Then
+                assertThat(marker, e.getMessage().contains("marker=[" + marker + "]"), is(true));
+            }
+        }
+    }
+
+    /**
+     * Given: グループ ID の後ろの識別子に {@code ]=} を含むマーカー（{@code SETUP_TABLE[a]=X]=Y}）。
+     * When : {@code readHeaders} を呼ぶ。
+     * Then : 止めず、グループ ID を {@code a}、識別子を {@code X]=Y} として読む。
+     *
+     * <p>
+     * 担保：{@code groupIdContainsEquals} が止めるのは、角括弧の中に {@code =} がある場合だけであること。
+     * 識別子は本体と同じく最初の {@code =} より後ろである。
+     * </p>
+     */
+    @Test
+    public void readHeadersAcceptsEqualsSignOnlyAfterGroupId() {
+        // Given
+        String resource = "readHeadersAcceptsEqualsSignOnlyAfterGroupId";
+        List<List<String>> lines = new ArrayList<List<String>>();
+        lines.add(row("SETUP_TABLE[a]=X]=Y"));
+        lines.add(row("ID"));
+        lines.add(row("1"));
+        XlsParserAccessor accessor = new XlsParserAccessor(
+                new FakeTestDataReader().put(resource, lines));
+
+        // When
+        List<BlockHeader> headers = accessor.readHeaders(DIR, resource);
+
+        // Then
+        assertThat(headers.size(), is(1));
+        assertThat(headers.get(0).getGroupId(), is("a"));
+        assertThat(headers.get(0).getIdentifier(), is("X]=Y"));
+    }
+
+    /**
+     * Given: 先頭が角括弧でなく、{@code ]=} より前に {@code =} があるマーカー（{@code SETUP_TABLE a=b]=X}）。
+     * When : {@code readHeaders} を呼ぶ。
+     * Then : 止めず、データタイプ名と最初の {@code =} の間をグループ ID（{@code " a"}）、その後ろを識別子
+     *        （{@code b]=X}）として読む。
+     *
+     * <p>
+     * 担保：{@code groupIdContainsEquals} が止めるのは、{@code [} で始まる場合だけであること。{@code [} で
+     * 始まらないマーカーは、本体がグループで読むことは無いので、止めてはいけない。
+     * </p>
+     */
+    @Test
+    public void readHeadersAcceptsEqualsSignWhenNotBracketed() {
+        // Given
+        String resource = "readHeadersAcceptsEqualsSignWhenNotBracketed";
+        List<List<String>> lines = new ArrayList<List<String>>();
+        lines.add(row("SETUP_TABLE a=b]=X"));
+        lines.add(row("ID"));
+        lines.add(row("1"));
+        XlsParserAccessor accessor = new XlsParserAccessor(
+                new FakeTestDataReader().put(resource, lines));
+
+        // When
+        List<BlockHeader> headers = accessor.readHeaders(DIR, resource);
+
+        // Then
+        assertThat(headers.size(), is(1));
+        assertThat(headers.get(0).getGroupId(), is(" a"));
+        assertThat(headers.get(0).getIdentifier(), is("b]=X"));
+    }
+
+    /**
      * Given: 先頭が角括弧でないマーカー（{@code SETUP_TABLE g1]=USERS}）。
      * When : {@code readHeaders} を呼ぶ。
      * Then : 末尾の {@code ]} を外さず、データタイプ名と {@code =} の間をそのままグループ ID にする。
