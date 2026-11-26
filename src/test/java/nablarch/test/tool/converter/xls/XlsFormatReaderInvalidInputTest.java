@@ -358,11 +358,11 @@ public class XlsFormatReaderInvalidInputTest {
     /**
      * 警告が 1 件も出ていないことをアサートする。
      *
-     * @param reading 読み取り結果
-     * @param issueId 固定している挙動の説明（失敗時の手掛かり）
+     * @param reading  読み取り結果
+     * @param behavior 固定している挙動の説明（失敗時の手掛かり）
      */
-    private static void assertNoWarning(Reading reading, String issueId) {
-        assertThat("警告は 1 件も出ない（" + issueId + "。「検出できない」の根拠。実際: " + reading.warnings + "）",
+    private static void assertNoWarning(Reading reading, String behavior) {
+        assertThat("警告は 1 件も出ない（" + behavior + "。「検出できない」の根拠。実際: " + reading.warnings + "）",
                 reading.warnings, is(Collections.<String>emptyList()));
     }
 
