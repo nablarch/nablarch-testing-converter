@@ -3,6 +3,7 @@ package nablarch.test.tool.converter.yaml;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -282,6 +283,17 @@ public class YamlFormatReader implements TestDataFormatReader {
     /**
      * 送信系ブロックを写す。本体には {@code group_id} 省略（デフォルトグループ）を {@code null} で渡す。
      *
+     * <p>
+     * グループ ID のあるエントリは、グループごとに、最初に出てきた位置へまとめる（Excel 形式では、同じグループの
+     * ブロックが続いていないと、本体がグループとして読まないため）。グループ ID の無いエントリは、まとめずに
+     * 記述順の位置に置く。グループ ID の無い電文は、リクエスト単体テストの読み方（括弧を付けたグループ ID で読む）
+     * では読まれず、取引単体テストの読み方（識別子で読む）では、同じデータタイプ・識別子の最初のエントリが読まれる。
+     * まとめて前に動かすと、グループ ID のある同じ識別子のエントリより前に来て、識別子で読まれるものが変わることが
+     * ある。
+     * ただし、グループ ID のあるエントリをまとめることで、識別子で読まれるものが変わることは残る（例: 同じグループの
+     * エントリの間に、同じ識別子の別のエントリがある場合）。
+     * </p>
+     *
      * @param basePath     ディレクトリ
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー（送信系 4 種）
@@ -290,20 +302,44 @@ public class YamlFormatReader implements TestDataFormatReader {
      */
     private void addSendSyncBlocks(String basePath, Map<String, Object> yaml,
                                   String sectionKey, DataType type, List<TestDataBlock> blocks) {
-        for (String rawGroup : rawGroupsInOrder(yaml, sectionKey)) {
-            List<FixedLengthFile> bodies = accessor.readSendSyncMessages(yaml, basePath, rawGroup, type);
-            List<Map<String, Object>> entries = entriesForRawGroup(yaml, sectionKey, rawGroup);
-            requireSameSize(bodies.size(), entries.size(), sectionKey, rawGroup);
-            for (int i = 0; i < bodies.size(); i++) {
-                FixedLengthFile body = bodies.get(i);
-                Map<String, Object> entry = entries.get(i);
-                FileView view = DataFileAccessor.read(body);
-                blocks.add(new MessageDataBlock(type, rawGroupId(entry), body.getPath(),
-                        directivesOf(view, entry),
-                        new LinkedHashMap<>(),
-                        toRecordLayouts(view, records(entry))));
+        List<Map<String, Object>> ungroupedEntries = entriesForRawGroup(yaml, sectionKey, null);
+        List<FixedLengthFile> ungroupedBodies = ungroupedEntries.isEmpty()
+                ? Collections.<FixedLengthFile>emptyList()
+                : accessor.readSendSyncMessages(yaml, basePath, null, type);
+        requireSameSize(ungroupedBodies.size(), ungroupedEntries.size(), sectionKey, null);
+        int nextUngrouped = 0;
+        Set<String> addedGroups = new HashSet<>();
+        for (Object entryObj : YamlSection.getList(yaml, sectionKey)) {
+            String rawGroup = YamlSection.toStr(YamlSection.castMap(entryObj).get(YamlSection.FIELD_GROUP_ID));
+            if (rawGroup == null) {
+                blocks.add(sendSyncBlock(type, ungroupedBodies.get(nextUngrouped),
+                        ungroupedEntries.get(nextUngrouped)));
+                nextUngrouped++;
+            } else if (addedGroups.add(rawGroup)) {
+                List<FixedLengthFile> bodies = accessor.readSendSyncMessages(yaml, basePath, rawGroup, type);
+                List<Map<String, Object>> entries = entriesForRawGroup(yaml, sectionKey, rawGroup);
+                requireSameSize(bodies.size(), entries.size(), sectionKey, rawGroup);
+                for (int i = 0; i < bodies.size(); i++) {
+                    blocks.add(sendSyncBlock(type, bodies.get(i), entries.get(i)));
+                }
             }
         }
+    }
+
+    /**
+     * 送信系の 1 エントリを、{@link MessageDataBlock} へ写す。
+     *
+     * @param type  データタイプ（送信系 4 種）
+     * @param body  本体が読んだ本文
+     * @param entry エントリ Map
+     * @return メッセージデータブロック
+     */
+    private MessageDataBlock sendSyncBlock(DataType type, FixedLengthFile body, Map<String, Object> entry) {
+        FileView view = DataFileAccessor.read(body);
+        return new MessageDataBlock(type, rawGroupId(entry), body.getPath(),
+                directivesOf(view, entry),
+                new LinkedHashMap<>(),
+                toRecordLayouts(view, records(entry)));
     }
 
     // ------------------------------------------------------------------------
@@ -403,24 +439,6 @@ public class YamlFormatReader implements TestDataFormatReader {
         List<String> groups = new ArrayList<>();
         for (Object entryObj : YamlSection.getList(yaml, sectionKey)) {
             String group = rawGroupId(YamlSection.castMap(entryObj));
-            if (!groups.contains(group)) {
-                groups.add(group);
-            }
-        }
-        return groups;
-    }
-
-    /**
-     * 送信系セクション内エントリのグループ ID を初出順で重複なく列挙する。
-     *
-     * @param yaml       トップレベル Map
-     * @param sectionKey セクションキー
-     * @return グループ ID のリスト（{@code group_id} 省略時は {@code null}）
-     */
-    private static List<String> rawGroupsInOrder(Map<String, Object> yaml, String sectionKey) {
-        List<String> groups = new ArrayList<>();
-        for (Object entryObj : YamlSection.getList(yaml, sectionKey)) {
-            String group = YamlSection.toStr(YamlSection.castMap(entryObj).get(YamlSection.FIELD_GROUP_ID));
             if (!groups.contains(group)) {
                 groups.add(group);
             }

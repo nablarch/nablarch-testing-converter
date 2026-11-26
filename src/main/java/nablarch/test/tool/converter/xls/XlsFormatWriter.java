@@ -180,7 +180,9 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * 挟まることがある（例: 同じグループの固定長・可変長・固定長）。そこで、テーブル・ファイル・同期応答メッセージ
      * 送信の電文は、データタイプとグループ ID の組ごとに、組が最初に出てきた位置にまとめる（組の中の並びは変えない）。
      * {@code LIST_MAP} と {@code MESSAGE} は、本体が識別子ごとに 1 つずつ読むので、まとめず、ほかのブロックとの
-     * 前後を変えない。本体はブロックをデータタイプ・グループ ID・識別子で探すので、並べ直しても読む値は変わらない。
+     * 前後を変えない。グループ ID の無い同期応答メッセージ送信の電文も、まとめず、前後を変えない。この電文は、
+     * リクエスト単体テストの読み方（括弧を付けたグループ ID で読む）では読まれず、取引単体テストの読み方（識別子で
+     * 読む）では、同じデータタイプ・識別子の最初のブロックが読まれる。前に動かすと、読まれるものが変わることがある。
      * </p>
      *
      * @param blocks セクションのブロック（書かれた順）
@@ -201,15 +203,15 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     }
 
     /**
-     * 本体がデータタイプとグループ ID ごとにまとめて読むブロック（テーブル・ファイル・同期応答メッセージ送信の
-     * 電文）かを判定する。
+     * 本体がデータタイプとグループ ID ごとにまとめて読むブロック（テーブル・ファイル・グループ ID のある
+     * 同期応答メッセージ送信の電文）かを判定する。
      *
      * @param block ブロック
      * @return まとめて読むブロックなら真
      */
     private static boolean isReadByGroup(TestDataBlock block) {
         return block instanceof TableDataBlock || block instanceof FileDataBlock
-                || XlsDataTypeUtil.isSendSyncType(block.getDataType());
+                || XlsDataTypeUtil.isSendSyncType(block.getDataType()) && !block.getGroupId().isEmpty();
     }
 
     // ------------------------------------------------------------------------

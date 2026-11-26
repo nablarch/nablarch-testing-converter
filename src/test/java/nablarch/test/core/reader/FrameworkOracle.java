@@ -255,6 +255,24 @@ public final class FrameworkOracle {
     }
 
     /**
+     * 送信同期電文（要求／応答電文 4 種）を、グループ ID を問わず識別子で本体に読ませる
+     * （{@code BasicTestDataParser#getMessageWithoutCache} と同じ規則。取引単体テストの読み方）。
+     *
+     * @param dir        ディレクトリ
+     * @param resource   リソース名
+     * @param identifier 識別子（リクエスト ID）
+     * @param type       データタイプ（送信同期系）
+     * @return 同じデータタイプ・識別子の最初のブロックの本文。無ければ {@code null}
+     */
+    public static FixedLengthFile sendSyncBodyByIdentifier(String dir, String resource, String identifier,
+                                                           DataType type) {
+        SendSyncMessageParser parser = new SendSyncMessageParser(new PoiXlsReader(), interpreters(dir), type);
+        parser.parse(dir, resource, identifier, false);
+        List<FixedLengthFile> bodies = parser.getDelegate().getResult();
+        return bodies.isEmpty() ? null : bodies.get(0);
+    }
+
+    /**
      * ファイル・電文の値を、行ごとの値のリストとして取り出す。
      *
      * <p>

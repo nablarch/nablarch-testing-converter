@@ -202,6 +202,22 @@ public final class YamlFrameworkOracle {
     }
 
     /**
+     * 送信同期電文の本文を、グループ ID を問わず識別子で YAML から読む（{@code getMessageWithoutCache}。
+     * 取引単体テストの読み方）。
+     *
+     * @param dir        ディレクトリ
+     * @param resource   リソース名
+     * @param identifier 識別子（リクエスト ID）
+     * @param type       データタイプ（送信同期系）
+     * @return 同じデータタイプ・識別子の最初の項目の本文。無ければ {@code null}
+     */
+    public static FixedLengthFile sendSyncBodyByIdentifier(String dir, String resource, String identifier,
+                                                           DataType type) {
+        MessagePool pool = parser().getMessageWithoutCache(dir, resource, type, identifier);
+        return pool == null ? null : MessagePoolInspector.sourceOf(pool);
+    }
+
+    /**
      * ファイル・電文の値を、行ごとの値のリストとして取り出す。
      *
      * @param file 読んだファイル

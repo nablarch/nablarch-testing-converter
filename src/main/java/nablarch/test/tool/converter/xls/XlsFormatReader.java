@@ -96,10 +96,12 @@ public class XlsFormatReader implements TestDataFormatReader {
      */
     private TestDataContainer readSheet(String basePath, String resourceName) {
         List<BlockHeader> headers = accessor.readHeaders(basePath, resourceName);
-        warnInterleavedBlocks(headers, resourceName);
+        Set<Integer> ungrouped = ungroupedSendSyncIndices(headers);
+        warnInterleavedBlocks(headers, ungrouped, resourceName);
         List<TestDataBlock> blocks = new ArrayList<>();
         Set<String> processed = new HashSet<>();
-        for (BlockHeader header : headers) {
+        for (int i = 0; i < headers.size(); i++) {
+            BlockHeader header = headers.get(i);
             DataType type = header.getType();
             if (isTableType(type)) {
                 if (processed.add(batchKey(type, header.getGroupId()))) {
@@ -125,7 +127,9 @@ public class XlsFormatReader implements TestDataFormatReader {
                     }
                 }
             } else if (XlsDataTypeUtil.isSendSyncType(type)) {
-                if (processed.add(batchKey(type, header.getGroupId()))) {
+                if (ungrouped.contains(i)) {
+                    blocks.add(readUngroupedSendSyncBlock(basePath, resourceName, header));
+                } else if (processed.add(batchKey(type, header.getGroupId()))) {
                     blocks.addAll(readSendSyncBlocks(basePath, resourceName, header.getGroupId(), type));
                 }
             } else {
@@ -293,6 +297,30 @@ public class XlsFormatReader implements TestDataFormatReader {
                     toRecordLayouts(view, bodyLines, true, firstNameRow)));
         }
         return result;
+    }
+
+    /**
+     * グループ ID を外して出力する送信同期メッセージのブロック（{@link #ungroupedSendSyncIndices}）を、グループ ID の
+     * 無い {@link MessageDataBlock} へ写す。
+     *
+     * @param basePath     ディレクトリ
+     * @param resourceName リソース名
+     * @param header       ブロックのヘッダ
+     * @return グループ ID を外したメッセージデータブロック
+     */
+    private TestDataBlock readUngroupedSendSyncBlock(String basePath, String resourceName, BlockHeader header) {
+        DataType type = header.getType();
+        String identifier = header.getIdentifier();
+        // 同じデータタイプ・識別子の最初のブロックなので、識別子で読むとこのブロックになる。
+        FixedLengthFile body = accessor.readSendSyncMessageByIdentifier(basePath, resourceName, identifier, type);
+        FileView view = DataFileAccessor.read(body);
+        List<List<String>> bodyLines =
+                accessor.readBlockBodyLines(basePath, resourceName, header.getGroupId(), identifier, type);
+        int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
+        return new MessageDataBlock(type, "", identifier,
+                directivesOf(view, bodyLines, firstNameRow),
+                new LinkedHashMap<>(),
+                toRecordLayouts(view, bodyLines, true, firstNameRow));
     }
 
     /**
@@ -548,14 +576,19 @@ public class XlsFormatReader implements TestDataFormatReader {
      * 検出し、フレームワークが読まないデータブロックについて警告を出す。
      *
      * <p>
-     * フレームワークは別のキーのマーカー行に当たった時点で収集を打ち切るため、後ろのブロックは読まれず
-     * 器にも入らない。YAML にはこれに相当する記法が無く、黙って落ちることになるため警告する。
+     * フレームワークは別のキーのマーカー行に当たった時点で収集を打ち切るため、後ろのブロックはグループとしては
+     * 読まれない。YAML にはこれに相当する記法が無いため、後ろのブロックは出力しない。ただし、送信同期メッセージの
+     * うち、識別子で読まれるもの（同じデータタイプ・識別子の最初のブロック）は、グループ ID を外して（もともと
+     * 無ければそのまま）出力する（{@link #ungroupedSendSyncIndices}）。出力しないブロックと、識別子で読まれるために
+     * 出力するブロックを、それぞれ警告で知らせる。
      * </p>
      *
      * @param headers      記述順のブロックヘッダ一覧
+     * @param ungrouped    グループ ID を外して出力するブロックの位置（{@link #ungroupedSendSyncIndices}）
      * @param resourceName リソース名（{@code "ブック名/シート名"} 形式）
      */
-    private static void warnInterleavedBlocks(List<BlockHeader> headers, String resourceName) {
+    private static void warnInterleavedBlocks(List<BlockHeader> headers, Set<Integer> ungrouped,
+                                              String resourceName) {
         Set<String> warned = new HashSet<>();
         for (int start = 0; start < headers.size(); start++) {
             BlockHeader header = headers.get(start);
@@ -566,28 +599,83 @@ public class XlsFormatReader implements TestDataFormatReader {
             if (!warned.add(key)) {
                 continue;
             }
-            List<String> unread = unreadIdentifiersAfter(headers, start, key);
-            if (unread.isEmpty()) {
-                continue;
+            List<String> dropped = new ArrayList<>();
+            List<String> moved = new ArrayList<>();
+            for (int index : unreadIndicesAfter(headers, start, key)) {
+                (ungrouped.contains(index) ? moved : dropped).add(headers.get(index).getIdentifier());
             }
-            LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
+            boolean sendSync = XlsDataTypeUtil.isSendSyncType(header.getType());
+            String prefix = "[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
                     + "\" では、データタイプ \"" + header.getType().getName()
                     + "\"・グループID \"" + header.getGroupId()
                     + "\" のデータブロックの間に別のデータブロックが挟まっています。"
-                    + "テスティングフレームワークは Excel 形式では後ろのデータブロックを読まないため、"
-                    + "次のデータブロックを出力しません: " + unread);
+                    + "テスティングフレームワークは Excel 形式では後ろのデータブロックを"
+                    + (sendSync ? "グループとして読みません。" : "読みません。");
+            if (!dropped.isEmpty()) {
+                LOGGER.warning(prefix + "このため、次のデータブロックを出力しません"
+                        + (sendSync ? "（識別子で読む場合も、前にある同じ識別子のデータブロックが読まれます）" : "")
+                        + ": " + dropped);
+            }
+            if (!moved.isEmpty()) {
+                LOGGER.warning(prefix + (header.getGroupId().isEmpty()
+                        ? "ただし、次のデータブロックは、識別子で読む場合は Excel 形式でも読まれるため、出力します: "
+                        : "ただし、次のデータブロックは、グループIDを問わず識別子で読む場合は"
+                                + " Excel 形式でも読まれるため、グループIDを除いて出力します: ") + moved);
+            }
         }
     }
 
     /**
-     * 指定位置から始まるブロック群のうち、フレームワークが読まないブロックの識別子を返す。
+     * グループ ID を外して出力する送信同期メッセージのブロックの位置を返す。
+     *
+     * <p>
+     * 同じグループのブロックの間に別のブロックが挟まると、後ろのブロックは、本体がグループとして読む
+     * （{@code getSendSyncMessage}。リクエスト単体テストの読み方）ときには読まれない。一方、グループ ID を問わず
+     * 識別子で読む（{@code getMessageWithoutCache}。取引単体テストの読み方）ときは、同じデータタイプ・識別子の最初の
+     * ブロックであれば読まれる。そうしたブロックは、グループ ID を外して元の位置に出力する。グループ ID の無い
+     * ブロックは、リクエスト単体テストの読み方（括弧を付けたグループ ID で読む）では読まれず、取引単体テストの
+     * 読み方では読まれるので、どちらの読み方でも Excel 形式と同じ結果になる。
+     * 最初のブロックでないものは、どちらの読み方でも読まれないので、出力しない。
+     * グループ ID の無いブロックの間に別のブロックが挟まった場合も、同じ規則で選んで、そのまま出力する。
+     * 空のグループ ID で直接 {@code getSendSyncMessage} を呼ぶ場合は、Excel 形式と結果が変わることがあるが、
+     * 本体はこの呼び方をしないので、対象外とする。
+     * </p>
+     *
+     * @param headers 記述順のブロックヘッダ一覧
+     * @return グループ ID を外して出力するブロックの位置（{@code headers} の添字）
+     */
+    private static Set<Integer> ungroupedSendSyncIndices(List<BlockHeader> headers) {
+        Set<Integer> unread = new HashSet<>();
+        Set<String> groups = new HashSet<>();
+        for (int start = 0; start < headers.size(); start++) {
+            BlockHeader header = headers.get(start);
+            String key = batchKey(header.getType(), header.getGroupId());
+            if (XlsDataTypeUtil.isSendSyncType(header.getType()) && groups.add(key)) {
+                unread.addAll(unreadIndicesAfter(headers, start, key));
+            }
+        }
+        Set<Integer> result = new HashSet<>();
+        Set<String> identifiers = new HashSet<>();
+        for (int i = 0; i < headers.size(); i++) {
+            BlockHeader header = headers.get(i);
+            if (XlsDataTypeUtil.isSendSyncType(header.getType())
+                    && identifiers.add(singleKey(header.getType(), header.getIdentifier()))
+                    && unread.contains(i)) {
+                result.add(i);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 指定位置から始まるブロック群のうち、フレームワークがグループとして読まないブロックの位置を返す。
      *
      * @param headers 記述順のブロックヘッダ一覧
      * @param start   対象キーが最初に現れた位置
      * @param key     対象キー
-     * @return 読まれないブロックの識別子（記述順。無ければ空）
+     * @return 読まれないブロックの位置（{@code headers} の添字。記述順。無ければ空）
      */
-    private static List<String> unreadIdentifiersAfter(List<BlockHeader> headers, int start, String key) {
+    private static List<Integer> unreadIndicesAfter(List<BlockHeader> headers, int start, String key) {
         int broken = -1;
         for (int i = start + 1; i < headers.size(); i++) {
             BlockHeader header = headers.get(i);
@@ -596,14 +684,14 @@ public class XlsFormatReader implements TestDataFormatReader {
                 break;
             }
         }
-        List<String> unread = new ArrayList<>();
+        List<Integer> unread = new ArrayList<>();
         if (broken < 0) {
             return unread;
         }
         for (int i = broken + 1; i < headers.size(); i++) {
             BlockHeader header = headers.get(i);
             if (batchKey(header.getType(), header.getGroupId()).equals(key)) {
-                unread.add(header.getIdentifier());
+                unread.add(i);
             }
         }
         return unread;

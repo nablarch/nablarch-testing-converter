@@ -192,6 +192,25 @@ public class XlsParserAccessor {
     }
 
     /**
+     * 送信同期メッセージ（要求/応答電文 4 種）のうち、グループ ID を問わず、指定したデータタイプ・識別子の最初の
+     * ブロックの本文を取り出す。本体の {@code BasicTestDataParser#getMessageWithoutCache}（取引単体テストの読み方）と
+     * 同じ規則で読む。
+     *
+     * @param path       取得元パス
+     * @param resource   取得元リソース名
+     * @param identifier 識別子（リクエスト ID）
+     * @param type       データタイプ（送信系 4 種のいずれか）
+     * @return 本文（固定長ファイル）。対象が無ければ {@code null}
+     */
+    public FixedLengthFile readSendSyncMessageByIdentifier(String path, String resource, String identifier,
+                                                           DataType type) {
+        SendSyncMessageParser parser = new SendSyncMessageParser(reader, INTERPRETERS, type);
+        parser.parse(path, resource, identifier, false); // 変換器経路: 本体静的キャッシュを汚染しない
+        List<FixedLengthFile> bodies = parser.getDelegate().getResult();
+        return bodies.isEmpty() ? null : bodies.get(0);
+    }
+
+    /**
      * リソース内の全データブロックのヘッダ（データタイプ・グループ ID・識別子）を記述順に列挙する。
      * マーカー行の判定は本体の処理を使う。
      *

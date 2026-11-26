@@ -509,6 +509,8 @@ final class ParserComparison {
     /**
      * Excel のブックの 1 シートを、変換ツールを通さずに読み、書かれているブロックの一覧を返す。
      * 見出しを本体と同じ規則で読み（{@link Header}）、{@link Query} でブロックにする。
+     * グループ ID のある同期応答メッセージ送信の電文は、識別子で問い合わせるブロックも一覧に入れる
+     * （{@link Query#of}）。
      *
      * @param excelDir ブックのディレクトリ
      * @param resource リソース名
@@ -519,7 +521,9 @@ final class ParserComparison {
     static Set<Block> excelBlocks(String excelDir, String resource) {
         Set<Block> blocks = new LinkedHashSet<>();
         for (Header header : Header.scan(excelDir, resource)) {
-            blocks.add(new Query(header).block);
+            for (Query query : Query.of(header)) {
+                blocks.add(query.block);
+            }
         }
         return blocks;
     }
@@ -549,7 +553,7 @@ final class ParserComparison {
 
     /**
      * YAML のファイルを、変換ツールを通さずに読み、書かれているブロックの一覧を返す。
-     * 項目の {@code group_id} と {@code id} を、Excel の見出しからブロックを作るときと同じ規則（{@link Query}）で
+     * 項目の {@code group_id} と {@code id} を、Excel の見出しからブロックを作るときと同じ規則（{@link Query#of}）で
      * ブロックにする。
      *
      * @param yamlDir  YAML のあるディレクトリ
@@ -570,8 +574,11 @@ final class ParserComparison {
             }
             for (Object item : (List<?>) section.getValue()) {
                 Map<?, ?> entry = (Map<?, ?>) item;
-                blocks.add(new Query(new Header(type, text(entry.get(YamlSection.FIELD_GROUP_ID)),
-                        text(entry.get(YamlSection.FIELD_ID)))).block);
+                Header header = new Header(type, text(entry.get(YamlSection.FIELD_GROUP_ID)),
+                        text(entry.get(YamlSection.FIELD_ID)));
+                for (Query query : Query.of(header)) {
+                    blocks.add(query.block);
+                }
             }
         }
         return blocks;
@@ -1086,6 +1093,34 @@ final class ParserComparison {
         }
 
         /**
+         * 問い合わせるブロックを指定して、問い合わせを作る。
+         *
+         * @param block 問い合わせるブロック
+         */
+        private Query(Block block) {
+            this.block = block;
+        }
+
+        /**
+         * 見出しのブロックを比べるための問い合わせを作る。ふつうは 1 つで、グループ ID のある同期応答メッセージ送信の
+         * 電文だけは 2 つになる。2 つ目は、グループ ID を空にし、見出しの識別子をリクエスト ID として
+         * {@code getMessageWithoutCache} で問い合わせる。本体のこの API は、グループ ID を問わず、同じデータタイプ・
+         * 識別子の最初のブロックを読む（取引単体テストの読み方）。グループ ID のある電文も、この読み方で読まれうる。
+         * 変換ツールは、グループとしては読まれず、この読み方でだけ読まれるブロックを、グループ ID を外して
+         * 出力するので、ブロックの一覧を比べるときも、この問い合わせを一覧に入れる。
+         *
+         * @param header 見出し
+         * @return 問い合わせの一覧（グループで問い合わせるもの、識別子で問い合わせるものの順）
+         */
+        static List<Query> of(Header header) {
+            Query query = new Query(header);
+            if (!isSendSync(query.block.type) || query.block.groupId.isEmpty()) {
+                return Collections.singletonList(query);
+            }
+            return Arrays.asList(query, new Query(new Block(query.block.type, "", header.id)));
+        }
+
+        /**
          * グループ ID の無い、同期応答メッセージ送信の電文か（取引単体テストの電文か）を判定する。
          *
          * @param type    問い合わせに使うデータタイプ
@@ -1093,12 +1128,22 @@ final class ParserComparison {
          * @return グループ ID の無い同期応答メッセージ送信の電文の場合は {@code true}
          */
         private static boolean isSendSyncWithoutGroup(DataType type, String groupId) {
+            return isSendSync(type) && groupId.isEmpty();
+        }
+
+        /**
+         * 同期応答メッセージ送信の電文のデータタイプかを判定する。
+         *
+         * @param type 問い合わせに使うデータタイプ
+         * @return 同期応答メッセージ送信の電文のデータタイプの場合は {@code true}
+         */
+        private static boolean isSendSync(DataType type) {
             switch (type) {
                 case EXPECTED_REQUEST_HEADER_MESSAGES:
                 case EXPECTED_REQUEST_BODY_MESSAGES:
                 case RESPONSE_HEADER_MESSAGES:
                 case RESPONSE_BODY_MESSAGES:
-                    return groupId.isEmpty();
+                    return true;
                 default:
                     return false;
             }
