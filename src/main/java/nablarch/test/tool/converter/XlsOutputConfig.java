@@ -8,7 +8,10 @@ import nablarch.test.tool.converter.xls.ExcelFormatConfig;
 /**
  * Maven plugin {@code <configuration>} で指定する Excel 出力整形設定の POJO。
  *
- * <p>すべてのフィールドは省略可能。色名は Apache POI の {@link IndexedColors} の列挙定数名（例: {@code AQUA}、{@code YELLOW}）で指定する。</p>
+ * <p>
+ * すべてのフィールドは省略可能。色名は Apache POI の {@link IndexedColors} の列挙定数名
+ * （例: {@code AQUA}、{@code YELLOW}）で指定する。
+ * </p>
  *
  * @author kiyobot
  */
@@ -58,7 +61,7 @@ public class XlsOutputConfig {
     @Parameter
     private Integer blankRowsBetweenBlocks;
 
-    // ---- setters (Maven plugin の setter injection 用) ----
+    // ---- Maven プラグインが設定値を注入するための setter ----
 
     /** @param testShotsHeaderColor testShots ヘッダ色の IndexedColors 名 */
     public void setTestShotsHeaderColor(String testShotsHeaderColor) {
@@ -121,7 +124,8 @@ public class XlsOutputConfig {
      * <p>{@code null} のフィールドは {@link ExcelFormatConfig#defaults()} の値を使う。</p>
      *
      * @return 設定済み {@link ExcelFormatConfig}
-     * @throws IllegalArgumentException 色名が {@link IndexedColors} に存在しない場合
+     * @throws IllegalArgumentException 色名が {@link IndexedColors} に存在しない場合、
+     *                                  列幅上限文字数が 1 未満の場合、またはブロック間空行数が負の場合
      */
     public ExcelFormatConfig toExcelFormatConfig() {
         ExcelFormatConfig config = ExcelFormatConfig.defaults();

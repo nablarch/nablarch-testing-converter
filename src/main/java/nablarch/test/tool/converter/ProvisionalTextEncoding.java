@@ -7,8 +7,8 @@ import java.util.function.Supplier;
 import nablarch.core.repository.SystemRepository;
 
 /**
- * 本体のパーサで読むあいだだけ、システムリポジトリの既定のディレクティブ（{@code defaultDirectives}）を、
- * 仮の文字コードだけのものに置き換える。
+ * 本体の Excel 形式のパーサや、{@code nablarch-testing-yaml} の YAML 形式のビルダで読むあいだだけ、
+ * システムリポジトリの既定のディレクティブ（{@code defaultDirectives}）を、仮の文字コードだけのものに置き換える。
  *
  * <p>
  * 本体は、長さを {@code -} と書いたフィールドの値を読むときに、その値のバイト長を求めて長さにする。
@@ -59,7 +59,7 @@ public final class ProvisionalTextEncoding {
      * 既定のディレクティブを仮の文字コードだけに置き換えて {@code reading} を実行し、元に戻す。
      *
      * @param <T>     読み込み結果の型
-     * @param reading 本体のパーサで読む処理
+     * @param reading 本体や {@code nablarch-testing-yaml} で読む処理
      * @return {@code reading} の結果
      */
     public static <T> T whileReading(Supplier<T> reading) {

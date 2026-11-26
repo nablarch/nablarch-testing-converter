@@ -10,8 +10,9 @@ package nablarch.test.tool.converter.reader;
  * </p>
  *
  * <p>
- * 本体の API（Excel 形式のパーサ、YAML 形式のビルダ）は {@code [ ]} で囲んだグループ ID を受け取るため、
- * 本体を呼ぶ直前に {@link #format} で囲む。Excel 形式へ書き出すときも {@link #format} で囲む。
+ * 本体の Excel 形式のパーサと、{@code nablarch-testing-yaml} の YAML 形式のビルダは、{@code [ ]} で囲んだ
+ * グループ ID を受け取る。そのため、これらを呼ぶ直前に {@link #format} で囲む。
+ * Excel 形式へ書き出すときも {@link #format} で囲む。
  * </p>
  *
  * @author kiyobot

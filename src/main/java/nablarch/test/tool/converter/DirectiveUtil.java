@@ -59,7 +59,7 @@ public final class DirectiveUtil {
      *
      * @param directives  本体ディレクティブ
      * @param valueMapper キーと {@link Object#toString()} 済みの値文字列を最終的な文字列値へ変換する関数
-     * @return 文字列ディレクティブ（{@link LinkedHashMap} 順）
+     * @return 文字列ディレクティブ（{@code directives} の反復順）
      */
     public static Map<String, String> toStringDirectives(
             Map<String, Object> directives, ValueMapper valueMapper) {
@@ -111,6 +111,8 @@ public final class DirectiveUtil {
      */
     public interface ValueMapper {
         /**
+         * キーと文字列値から、最終的な文字列値を求める。
+         *
          * @param key   ディレクティブキー
          * @param value {@link Object#toString()} で文字列化済みのディレクティブ値（non-null）
          * @return 変換後の文字列値

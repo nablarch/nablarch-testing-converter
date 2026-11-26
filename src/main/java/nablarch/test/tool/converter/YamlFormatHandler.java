@@ -51,7 +51,7 @@ final class YamlFormatHandler implements FormatHandler {
 
     @Override
     public TestDataFormatWriter createWriter(ConversionRequest request) {
-        // request is intentionally unused — YAML output has no format-specific config
+        // YAML 形式には出力整形の設定が無いため、request は使わない
         return new YamlFormatWriter();
     }
 
@@ -125,7 +125,6 @@ final class YamlFormatHandler implements FormatHandler {
                 }
             }
         } catch (IOException e) {
-            // IOException を非チェック例外へ包む
             throw new UncheckedIOException("failed to list YAML files: " + yamlDir, e);
         }
         return new ArrayList<>(byName.values());

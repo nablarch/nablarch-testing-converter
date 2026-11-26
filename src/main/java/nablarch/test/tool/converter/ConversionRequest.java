@@ -116,14 +116,31 @@ public final class ConversionRequest {
      */
     public static final class Builder {
 
+        /** 変換元形式 */
         private DataFormat sourceFormat;
+
+        /** 変換先形式 */
         private DataFormat targetFormat;
+
+        /** 入力ディレクトリ */
         private Path inputPath;
+
+        /** 出力ディレクトリ */
         private Path outputPath;
+
+        /** 出力先が既存の場合に上書きするか */
         private boolean overwrite;
+
+        /** 取り込み対象を絞る glob パターン */
         private final List<String> includes = new ArrayList<>();
+
+        /** 除外する glob パターン */
         private final List<String> excludes = new ArrayList<>();
+
+        /** 変換対象から除外するシート名 */
         private final List<String> excludeSheets = new ArrayList<>();
+
+        /** Excel 出力整形設定（未設定なら {@code null}） */
         private ExcelFormatConfig excelFormatConfig;
 
         /**
@@ -262,7 +279,7 @@ public final class ConversionRequest {
         /**
          * Excel 出力整形設定を設定する。
          *
-         * @param config Excel 出力整形設定
+         * @param config Excel 出力整形設定（{@code null} なら {@link ExcelFormatConfig#defaults()} を使う）
          * @return 自身
          */
         public Builder excelFormatConfig(ExcelFormatConfig config) {
@@ -289,6 +306,7 @@ public final class ConversionRequest {
          *
          * @param value 値
          * @param name  項目名
+         * @throws IllegalArgumentException {@code value} が {@code null} の場合
          */
         private static void require(Object value, String name) {
             if (value == null) {

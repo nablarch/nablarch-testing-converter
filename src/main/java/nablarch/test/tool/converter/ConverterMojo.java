@@ -58,7 +58,8 @@ public class ConverterMojo extends AbstractMojo {
     /**
      * 変換を実行する。
      *
-     * @throws MojoExecutionException 形式識別子が未知の場合、またはConverter例外が発生した場合
+     * @throws MojoExecutionException 形式識別子が未知の場合、{@code <xlsOutput>} の設定が不正な場合、
+     *                                または変換中に実行時例外が発生した場合
      */
     @Override
     public void execute() throws MojoExecutionException {

@@ -40,8 +40,9 @@ public final class ConverterFileFilter {
      * @param includes  取り込み glob（空なら全件）
      * @param excludes  除外 glob
      * @return 条件に合致するブックファイルのリスト（相対パス辞書順）
-     * @throws ConverterException 入力ディレクトリが存在しない場合、
-     *                            または拡張子違いの同名ブックが同居する場合
+     * @throws ConverterException   入力ディレクトリが存在しない場合、
+     *                              または拡張子違いの同名ブックが同居する場合
+     * @throws UncheckedIOException 入力ディレクトリを走査できない場合
      */
     public static List<Path> findXlsFiles(Path inputRoot, List<String> includes, List<String> excludes) {
         List<Path> books = find(inputRoot, includes, excludes, ConverterFileFilter::isXlsBook);
@@ -58,7 +59,8 @@ public final class ConverterFileFilter {
      * @param includes  取り込み glob（空なら全件）
      * @param excludes  除外 glob
      * @return 条件に合致するディレクトリのリスト（相対パス辞書順）
-     * @throws ConverterException 入力ディレクトリが存在しない場合
+     * @throws ConverterException   入力ディレクトリが存在しない場合
+     * @throws UncheckedIOException 入力ディレクトリを走査できない場合
      */
     public static List<Path> findYamlDirs(Path inputRoot, List<String> includes, List<String> excludes) {
         requireDirectory(inputRoot);
@@ -68,7 +70,6 @@ public final class ConverterFileFilter {
                 .map(Path::getParent)
                 .forEach(dirs::add);
         } catch (IOException e) {
-            // Files.walk の IOException を非チェック例外へ包む
             throw new UncheckedIOException("failed to scan input directory: " + inputRoot, e);
         }
         return dirs.stream()
@@ -94,7 +95,6 @@ public final class ConverterFileFilter {
                        .sorted()
                        .collect(Collectors.toList());
         } catch (IOException e) {
-            // Files.walk の IOException を非チェック例外へ包む
             throw new UncheckedIOException("failed to scan input directory: " + inputRoot, e);
         }
     }
