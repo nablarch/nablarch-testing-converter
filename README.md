@@ -2,7 +2,7 @@
 
 ## このリポジトリの目的
 
-Nablarch Testing Framework（NTF）のテストデータを、Excel 形式と YAML 形式の間で相互に変換するツールです。Maven プラグインとして実行する方法と、Java のコードから呼び出す方法の 2 通りで使用できます。
+Nablarch Testing Framework（NTF）のテストデータを、Excel 形式と YAML 形式の間で相互に変換するツールです。Maven プラグインとして実行します。
 
 利用方法（導入・実行方法・パラメータ・Excel 形式の出力の整形・変換の仕様）は、解説書の「テストデータ変換ツール」に記載しています。この README には、本モジュールを開発するための情報だけを記載します。
 
@@ -19,27 +19,16 @@ Nablarch Testing Framework（NTF）のテストデータを、Excel 形式と YA
 
 | パッケージ | 内容 |
 |---|---|
-| `nablarch.test.tool.converter` | 変換の入口（`TestDataConverter`）、Maven プラグイン（`ConverterMojo`）、形式ごとの処理の切り替え |
+| `nablarch.test.tool.converter` | Maven プラグインが呼ぶ変換の入口（`TestDataConverter`）、Maven プラグイン（`ConverterMojo`）、形式ごとの処理の切り替え |
 | `nablarch.test.tool.converter.model` | 中間モデル。Excel 形式と YAML 形式に共通の、テストデータの意味だけを持つ |
 | `nablarch.test.tool.converter.xls` | Excel 形式の読み書き |
 | `nablarch.test.tool.converter.yaml` | YAML 形式の読み書きと、YAML 形式のテストデータの検査（`YamlTestDataValidator`） |
 | `nablarch.test.tool.converter.reader` | Excel 形式・YAML 形式の読み込みで共通に使う部品 |
-| `nablarch.test.core.reader`・`nablarch.test.core.file` | NTF の非公開メンバーを使うクラス（次節） |
-
-### NTF と同じパッケージに置いているクラス
-
-変換ツールは、テストデータを NTF と同じ読み方で読むために、NTF のパーサを再利用しています。NTF のパーサは、解析結果の取り出し口などがパッケージプライベート・protected のため、次の 2 クラスだけを NTF と同じパッケージに置いています。
-
-| クラス | 使っている NTF の非公開メンバー |
-|---|---|
-| `nablarch.test.core.reader.XlsParserAccessor` | `DataFileParser#getResult`、`MessageParser#getDelegate`・`getFwHeader`・`onReadLine`・`onTargetTypeFound` など |
-| `nablarch.test.core.file.DataFileAccessor` | `DataFile` の `all`・`directives`、`DataFileFragment` の `names`・`types`・`lengths`・`values` |
-
-NTF のこれらのメンバーを変更するときは、変換ツールへの影響を確認してください。ほかのクラスは NTF の公開 API だけを使います。
+| `nablarch.test.core.reader`・`nablarch.test.core.file` | テストデータを NTF と同じ読み方で読むため、NTF のパーサとその解析結果を使うクラス（`XlsParserAccessor`・`DataFileAccessor`）。NTF のパーサと解析結果のクラス（`DataFile` など）の、パッケージプライベート・protected のメンバーを使うので、NTF と同じパッケージに置く |
 
 ## NTF 本体のテストデータの写し
 
-`src/test/resources/nablarch/test/tool/converter/ntf-testdata` に、NTF 本体（[nablarch-testing](https://github.com/nablarch/nablarch-testing)）のテストデータの Excel を写しています。`NtfTestDataExcelToYamlTest` は、写した Excel を全件 YAML へ変換します。そして、変換前の Excel を Excel 用のパーサで、変換後の YAML を YAML 用のパーサで読み、両方のパーサの戻り値が同じになることを確かめます。
+`src/test/resources/nablarch/test/tool/converter/ntf-testdata` に、NTF 本体（[nablarch-testing](https://github.com/nablarch/nablarch-testing)）のテストデータの Excel を写しています。`NtfTestDataExcelToYamlTest` は、写した Excel を全件 YAML へ変換します。そして、変換前の Excel を Excel 用のパーサで、変換後の YAML を YAML 用のパーサで読み、両方のパーサの戻り値が同じになることを確かめます。`NtfTestDataExcelRoundTripTest` は、写した Excel を全件 Excel→YAML→Excel と往復させます。そして、元の Excel と往復した Excel を、変換ツールと本体の Excel 用のパーサの 2 つで読み、変換ツールで読んだ中間モデルと、パーサの戻り値が、それぞれ同じになることを確かめます。
 
 - 写し元: nablarch-testing の `src/test` 配下の Excel（`.xls`・`.xlsx`）と、Excel の `${binaryFile:...}` が参照するファイル。`src/test` からの相対パスのまま置いています。
 - 写し元のコミット: nablarch-testing の `7e601a9`
