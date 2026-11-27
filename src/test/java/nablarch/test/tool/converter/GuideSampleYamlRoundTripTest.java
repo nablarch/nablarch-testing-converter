@@ -39,7 +39,7 @@ import nablarch.test.tool.converter.yaml.YamlFormatReader;
  * </ul>
  *
  * <p>
- * サンプルの YAML の写し（{@value #DIR}。写し元と写し直す手順は README の「ガイドのサンプルの YAML の写し」）の、
+ * サンプルの YAML の写し（{@value #DIR}。写し元と写し直す手順は、下の「写し」）の、
  * YAML のファイルを直下に持つディレクトリ（変換ツールが 1 つのブックとして扱う単位）ごとに、テストを実行する。
  * YAML→Excel の変換で作った Excel を、以下「途中の Excel」と呼ぶ。往復した YAML のファイル名が、元の YAML の
  * ファイル名と同じであることを確かめる。
@@ -59,6 +59,35 @@ import nablarch.test.tool.converter.yaml.YamlFormatReader;
  * 固定長のようにファイルが挟まって並ぶ形は、YAML でしか書けないので、{@code XlsFormatWriterTest} の
  * {@code interleavedFileBlocksOfSameGroupAreAllReadByFramework} が確かめる。
  * </p>
+ *
+ * <p>
+ * <b>写し</b>: Nablarch システム開発ガイドのサンプルプロジェクト（{@code Sample_Project/Source_Code}）の
+ * {@code src/test} にある YAML を、相対パスのまま写している。写し元のコミットは、nablarch-system-development-guide
+ * の {@code be20645} である。サンプルの YAML が変更されたときは、nablarch-system-development-guide のリポジトリの
+ * ルートで次のコマンドを実行して写し直し、ここの写し元のコミットを更新する。{@code CONVERTER} は、このリポジトリの
+ * パスに、{@code COMMIT} は、写すコミットに書き換える（コマンドは、作業ツリーではなく、指定したコミットから写す）。
+ * </p>
+ * <pre>{@code
+ * CONVERTER=/path/to/nablarch-testing-converter
+ * COMMIT=be20645
+ * DEST="$CONVERTER/src/test/resources/nablarch/test/tool/converter/guide-samples"
+ * rm -rf "$DEST"
+ * git -c core.quotePath=false ls-tree -r --name-only "$COMMIT" -- Sample_Project/Source_Code \
+ *   | grep '/src/test/.*\.yaml$' | while IFS= read -r f; do
+ *   r="${f#Sample_Project/Source_Code/}"
+ *   mkdir -p "$DEST/$(dirname "$r")" && git show "$COMMIT:$f" > "$DEST/$r"
+ * done
+ * }</pre>
+ * <p>
+ * 写し直したときに、次の場合はこのテストが失敗する。
+ * </p>
+ * <ul>
+ *   <li>写した YAML に、NTF のテストデータでない YAML（アプリケーションの設定など）がある。YAML 形式のテストデータ
+ *       として読めないので、そのファイルを写しから除く。</li>
+ *   <li>{@code nablarch-testing-yaml} の YAML 用のパーサの戻り値が、元の YAML と往復した YAML のどちらでも空になる
+ *       ブロック（行が 0 件の {@code LIST_MAP} など）がある。空であることが正しい場合は、このテストを直し、
+ *       空で一致する期待を登録できるようにする。</li>
+ * </ul>
  */
 @RunWith(Parameterized.class)
 public class GuideSampleYamlRoundTripTest {

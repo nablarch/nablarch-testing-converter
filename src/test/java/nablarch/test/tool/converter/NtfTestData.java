@@ -35,13 +35,14 @@ import nablarch.test.tool.converter.ParserComparison.Failure;
  * NTF 本体（nablarch-testing）のテストデータの写しの場所と一覧、および全件の比較で特別に扱うものの登録。
  *
  * <p>
- * 本体のテストデータの写しを {@value #DIR} に置く（写し元と写し直す手順は README の「NTF 本体のテストデータの写し」）。
+ * 本体のテストデータの写しを {@value #DIR} に置く（写し元と写し直す手順は、下の「写し」）。
  * 特別に扱うものは次の 3 つで、どれも、ブックの、{@value #DIR} からの相対パスごとに登録する。全件の比較の登録は、
  * ここだけに置く（Excel→YAML の比較と、Excel→YAML→Excel の往復の比較で、別々に持たない）。
  * </p>
  * <ul>
  *   <li>変換ツールが読めないシート（{@link #unconvertibleSheets}）。どちらの比較でも使う。</li>
- *   <li>期待を登録したブロック（{@link #blocks}）。どちらの比較でも使う。</li>
+ *   <li>期待を登録したブロック（{@link #blocks}）。どちらの比較でも使う。変換ツールが読めないブロックは、変換する
+ *       前に、比べるために複製したブックから、そのブロックの行を消すものとして登録する。</li>
  *   <li>ブック自身を参照するブロック（{@link #selfReferencingBlocks}）。往復の比較のうち、本体の Excel 用の
  *       パーサで読む比べ方だけで使う。</li>
  * </ul>
@@ -63,6 +64,46 @@ import nablarch.test.tool.converter.ParserComparison.Failure;
  * YAML 形式と Excel 形式の書き方の違い（ブロックの並び、行が 0 件のテーブル・{@code LIST_MAP} のカラム名など）は、
  * 登録ではなく、比べ方の中でそろえる（{@link ModelDump}、{@link ParserComparison}）。
  * </p>
+ * <p>
+ * <b>写し</b>: 本体の {@code src/test} にある Excel と、Excel の {@code ${binaryFile:...}} が参照するファイルを、
+ * 相対パスのまま写している。写し元のコミットは、nablarch-testing の {@code 7e601a9} である。本体のテストデータが
+ * 変更されたときは、nablarch-testing のリポジトリのルートで次のコマンドを実行して写し直し、ここの写し元の
+ * コミットを更新する。{@code CONVERTER} は、このリポジトリのパスに書き換える。コマンドが写し直すのは Excel
+ * だけなので、{@code ${binaryFile:...}} の参照先のファイルが変わった場合は、手で写し直す。
+ * </p>
+ * <pre>{@code
+ * CONVERTER=/path/to/nablarch-testing-converter
+ * DEST="$CONVERTER/src/test/resources/nablarch/test/tool/converter/ntf-testdata"
+ * find "$DEST" \( -name '*.xls' -o -name '*.xlsx' \) -delete
+ * git -c core.quotePath=false ls-files -- 'src/test/*.xls' 'src/test/*.xlsx' | while IFS= read -r f; do
+ *   mkdir -p "$DEST/$(dirname "${f#src/test/}")" && cp "$f" "$DEST/${f#src/test/}"
+ * done
+ * }</pre>
+ * <p>
+ * 写し直したときなど、次の場合は、{@code NtfTestDataExcelToYamlTest}・{@code NtfTestDataExcelRoundTripTest}・
+ * {@code NtfTestDataRegistrationTest} のどれかが失敗する。その場合は、このクラスの登録や写しを見直す。
+ * </p>
+ * <ul>
+ *   <li>Excel の {@code ${binaryFile:...}} の参照先が写しに無い。参照先のファイルも、本体の {@code src/test} からの
+ *       相対パスのまま写す。登録の見直しではない。</li>
+ *   <li>変換ツールが読めないシートとして登録したシートが、変換ツールで読めるようになった、または別の例外になった。
+ *       あるいは、そのシートを本体の Excel 用のパーサで読んだとき、登録した例外になるブロックが無くなった。</li>
+ *   <li>期待を登録したブロックが、期待どおりにならなくなった。たとえば、例外にならなくなった場合、根本の原因の型や
+ *       メッセージが変わった場合、行を消すものとして登録したブロックが変換ツールで元のブックから読めるようになった
+ *       場合である。</li>
+ *   <li>ブック自身を参照するとして登録したブロックが、往復した Excel の側で登録した例外にならなくなった。</li>
+ *   <li>新しく写したブックに、ブック自身を {@code ${binaryFile:...}} で参照するシートがある（登録の無いブロックが、
+ *       往復した Excel の側だけで例外になる）。そのシートのブロックを {@link #selfReferencingBlocks} の登録に足す。
+ *       往復した Excel の側で期待する例外（{@code SELF_REFERENCE_FAILURE}）は、今は
+ *       {@code BasicTestDataParserTest.xls} のブック名で決め打ちしているので、ブックごとに持つ形に変える。</li>
+ *   <li>登録したブック・シート・ブロックが、写しから無くなった。</li>
+ *   <li>登録の無いブロックで、比べる 2 つの読み方の戻り値が、どちらも空になった（Excel→YAML の比較では Excel 用と
+ *       YAML 用のパーサ、往復の比較では元の Excel と往復した Excel を読んだ結果）。空であることが正しい場合は、
+ *       空で一致するものとして登録する。</li>
+ *   <li>写しの同じディレクトリに、名前が同じで拡張子だけが違うブックがある（{@code NtfTestDataRegistrationTest} が
+ *       失敗する）。
+ *       本体は {@code .xls} を先に読むので、比べるほうを決め、もう片方を写しから除く。登録の見直しではない。</li>
+ * </ul>
  */
 final class NtfTestData {
 
