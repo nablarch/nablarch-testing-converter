@@ -48,8 +48,11 @@ public final class ProvisionalTextEncoding {
     /** 仮の文字コード。どの文字も符号化できるものにする。 */
     static final String ENCODING = "UTF-8";
 
-    /** 置き換えから元に戻すまでを直列にするロック。 */
-    private static final Object LOCK = new Object();
+    /**
+     * 置き換えから元に戻すまでを直列にするロック。
+     * {@link FwHeaderFieldsSetting} も、システムリポジトリを書き換えるあいだ、このロックを使う。
+     */
+    static final Object LOCK = new Object();
 
     /** インスタンス化させない。 */
     private ProvisionalTextEncoding() {

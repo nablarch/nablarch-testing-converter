@@ -56,9 +56,18 @@ public class ConverterMojo extends AbstractMojo {
     private XlsOutputConfig xlsOutput;
 
     /**
+     * FW 制御ヘッダの項目名のリスト（1 要素に 1 項目名。省略時は、nablarch-testing の既定の
+     * {@code requestId}・{@code userId}・{@code resendFlag}・{@code resultCode}）。
+     * 環境設定ファイルの {@code reader.fwHeaderfields} と同じく、指定すると既定の項目名を置き換える。
+     * 項目名にカンマや前後の空白は書けない。
+     */
+    @Parameter
+    private List<String> fwHeaderFields;
+
+    /**
      * 変換を実行する。
      *
-     * @throws MojoExecutionException 形式識別子が未知の場合、{@code <xlsOutput>} の設定が不正な場合、
+     * @throws MojoExecutionException 形式識別子が未知の場合、{@code <xlsOutput>}・{@code <fwHeaderFields>} の設定が不正な場合、
      *                                または変換中に実行時例外が発生した場合
      */
     @Override
@@ -83,6 +92,11 @@ public class ConverterMojo extends AbstractMojo {
                .excludes(excludes)
                .excludeSheets(excludeSheets);
 
+        try {
+            builder.fwHeaderFields(fwHeaderFields);
+        } catch (IllegalArgumentException e) {
+            throw new MojoExecutionException("Invalid <fwHeaderFields> configuration: " + e.getMessage(), e);
+        }
         if (xlsOutput != null) {
             try {
                 builder.excelFormatConfig(xlsOutput.toExcelFormatConfig());

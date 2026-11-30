@@ -47,6 +47,9 @@ public final class ConversionRequest {
     /** Excel 出力整形設定（非 null、既定値は {@link ExcelFormatConfig#defaults()}）。 */
     private final ExcelFormatConfig excelFormatConfig;
 
+    /** FW 制御ヘッダの項目名（空なら、システムリポジトリの値で読む。無ければ本体の既定の項目名）。 */
+    private final List<String> fwHeaderFields;
+
     /**
      * {@link Builder} から生成する。
      *
@@ -62,6 +65,7 @@ public final class ConversionRequest {
         this.excludes = Collections.unmodifiableList(new ArrayList<>(builder.excludes));
         this.excludeSheets = Collections.unmodifiableList(new ArrayList<>(builder.excludeSheets));
         this.excelFormatConfig = builder.excelFormatConfig != null ? builder.excelFormatConfig : ExcelFormatConfig.defaults();
+        this.fwHeaderFields = Collections.unmodifiableList(new ArrayList<>(builder.fwHeaderFields));
     }
 
     /** @return 変換元形式 */
@@ -109,6 +113,11 @@ public final class ConversionRequest {
         return excelFormatConfig;
     }
 
+    /** @return FW 制御ヘッダの項目名（変更不可・空ならシステムリポジトリの値で読む。無ければ本体の既定の項目名） */
+    public List<String> getFwHeaderFields() {
+        return fwHeaderFields;
+    }
+
     /**
      * {@link ConversionRequest} のビルダ。
      *
@@ -142,6 +151,9 @@ public final class ConversionRequest {
 
         /** Excel 出力整形設定（未設定なら {@code null}） */
         private ExcelFormatConfig excelFormatConfig;
+
+        /** FW 制御ヘッダの項目名 */
+        private final List<String> fwHeaderFields = new ArrayList<>();
 
         /**
          * 変換元形式を設定する。
@@ -285,6 +297,59 @@ public final class ConversionRequest {
         public Builder excelFormatConfig(ExcelFormatConfig config) {
             this.excelFormatConfig = config;
             return this;
+        }
+
+        /**
+         * FW 制御ヘッダの項目名をリストで設定する。前回の呼び出しで設定した項目名は、置き換える。
+         *
+         * <p>
+         * 電文のテストデータで、FW 制御ヘッダの項目名を既定から変えているプロジェクトが、
+         * 環境設定ファイルの {@code reader.fwHeaderfields} にカンマ区切りで書く項目名を、1 項目ずつ指定する。
+         * 指定した項目名は、既定の項目名（{@code requestId}・{@code userId}・{@code resendFlag}・
+         * {@code resultCode}）に足さずに置き換える。{@code null} または空のリストを渡した場合は、
+         * 項目名の指定をなくす（システムリポジトリの値で読み、無ければ既定の項目名で読む）。
+         * </p>
+         *
+         * @param names FW 制御ヘッダの項目名のリスト（{@code null} 可）
+         * @return 自身
+         * @throws IllegalArgumentException {@code null} の項目名、空の項目名、カンマを含む項目名、
+         *                                  または前後に空白がある項目名が含まれる場合
+         */
+        public Builder fwHeaderFields(List<String> names) {
+            List<String> validated = new ArrayList<>();
+            if (names != null) {
+                for (String name : names) {
+                    validated.add(requireValidFwHeaderField(name));
+                }
+            }
+            fwHeaderFields.clear();
+            fwHeaderFields.addAll(validated);
+            return this;
+        }
+
+        /**
+         * FW 制御ヘッダの項目名として使えることを検証する。
+         *
+         * @param name 項目名
+         * @return {@code name}
+         * @throws IllegalArgumentException 項目名が {@code null}・空・カンマを含む・前後に空白がある場合
+         */
+        private static String requireValidFwHeaderField(String name) {
+            if (name == null) {
+                throw new IllegalArgumentException("fwHeaderFields must not contain a null element");
+            }
+            if (name.isEmpty()) {
+                throw new IllegalArgumentException("fwHeaderFields must not contain an empty name");
+            }
+            if (name.contains(",")) {
+                throw new IllegalArgumentException("a name in fwHeaderFields must not contain ','"
+                        + " (reader.fwHeaderfields is split by commas). name=[" + name + "]");
+            }
+            if (!name.equals(name.trim())) {
+                throw new IllegalArgumentException("a name in fwHeaderFields must not have leading or trailing"
+                        + " whitespace. name=[" + name + "]");
+            }
+            return name;
         }
 
         /**
