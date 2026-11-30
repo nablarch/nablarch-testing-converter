@@ -30,6 +30,7 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
@@ -122,13 +123,13 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      */
     Workbook build(TestDataContainer container) {
         XSSFWorkbook workbook = new XSSFWorkbook();
-        CellStyleCache.applyTextFormatToDefaultStyle(workbook);
         CellStyleCache styles = new CellStyleCache(workbook, config);
         for (TestDataSection section : container.getSections()) {
             requireValidSheetNameLength(section.getName());
             Sheet sheet = workbook.createSheet(section.getName());
             sheet.setDisplayGridlines(config.isDisplayGridlines());
             writeSection(sheet, section, styles);
+            styles.applyTextFormatToAllColumns((XSSFSheet) sheet);
         }
         return workbook;
     }

@@ -1,21 +1,39 @@
 package nablarch.test.tool.converter.xls;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFCellStyle;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
+import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTCol;
+import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTCols;
+import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTWorksheet;
 
 /**
  * セルスタイルのキャッシュ。同一構成のスタイルを使い回して POI のスタイル数上限を回避する。
  *
  * <p>
- * このクラスが作るスタイルは、どれも書式を文字列（{@code @}）にする。ブックの既定のスタイルは
- * {@link #applyTextFormatToDefaultStyle} で文字列にする。書式が「標準」のままだと、人が {@code 001} や {@code 1} と
+ * このクラスが作るスタイルは、どれも書式を文字列（{@code @}）にする。あとから足したセルのために、全列の既定のスタイルも
+ * {@link #applyTextFormatToAllColumns} で文字列にする。書式が「標準」のままだと、人が {@code 001} や {@code 1} と
  * 入力し直したときに Excel が数値のセルにし、本体はそのセルを {@code 1.0} と読むためである。
  * </p>
  */
 final class CellStyleCache {
+
+    /** Excel の最大列数（XFD）。 */
+    private static final long MAX_COLUMN = 16384;
+
+    /**
+     * 幅を指定しない列の {@code <col>} に書く幅。Excel が既定の幅で書く値（Calibri 11 の 8.43 文字ぶん）。
+     * {@code <col>} に幅が無いと、Excel は幅 0（非表示）として開く。
+     */
+    private static final double DEFAULT_COLUMN_WIDTH = 9.140625;
 
     /** 文字列の書式。 */
     private static final String TEXT_FORMAT = "@";
@@ -44,21 +62,58 @@ final class CellStyleCache {
     }
 
     /**
-     * ブックの既定のセルスタイル（スタイル番号 0）の書式を文字列にする。
+     * シートの全列（A〜XFD）の既定のセルスタイルを、書式が文字列のスタイルにする。
      *
      * <p>
-     * このクラスが作るスタイルは、どれも書式が文字列である（{@link #createTextStyle}）。しかし、人があとから足した行や
-     * 列のセルにはスタイルがなく、既定のスタイルになる。既定のスタイルの書式が「標準」のままだと、そのセルに
-     * {@code 001} や {@code 1} と入力したとき、Excel が数値セルとして保存し、本体はそのセルを {@code 1.0} と読む。
-     * このメソッドで既定のスタイルの書式を文字列にしておくと、あとから足したセルも文字列になる。
-     * ブックにつき 1 回呼ぶ。呼ぶ順は、ほかのスタイルを作る前でも後でもよい。
+     * 人があとから足した行や列のセルにはスタイルがない。そのセルの書式は、Excel ではその列の既定のスタイルで決まる。
+     * 列の既定のスタイルが「標準」のままだと、そのセルに {@code 0001} や {@code 2024/01/01} と入力したとき、
+     * Excel が数値や日付のセルにし、本体はそのセルを {@code 1.0} などと読む。そこで、全列に文字列のスタイルを付ける。
+     * 列幅を指定した列は、幅を残したままスタイルだけを付ける。指定していない列には、Excel の既定の幅を書く
+     * （{@code <col>} に幅が無いと、Excel は幅 0 の非表示の列として開く）。
+     * 列ごとに設定すると 16384 列ぶん遅いので、列の範囲（{@code <col min max>}）でまとめて設定する。
+     * シートにつき 1 回、セルを書いたあとに呼ぶ。
      * </p>
      *
-     * @param workbook ブック
+     * @param sheet 対象シート
      */
-    static void applyTextFormatToDefaultStyle(Workbook workbook) {
-        CellStyle defaultStyle = workbook.getCellStyleAt((short) 0);
-        defaultStyle.setDataFormat(workbook.createDataFormat().getFormat(TEXT_FORMAT));
+    void applyTextFormatToAllColumns(XSSFSheet sheet) {
+        long style = ((XSSFCellStyle) getOrCreatePlain()).getIndex();
+        CTWorksheet worksheet = sheet.getCTWorksheet();
+        List<CTCol> existing = new ArrayList<>();
+        for (CTCols cols : worksheet.getColsArray()) {
+            existing.addAll(Arrays.asList(cols.getColArray()));
+        }
+        Collections.sort(existing, (x, y) -> Long.compare(x.getMin(), y.getMin()));
+        List<long[]> ranges = new ArrayList<>();
+        List<CTCol> kept = new ArrayList<>();
+        long next = 1;
+        for (CTCol col : existing) {
+            if (col.getMin() > next) {
+                ranges.add(new long[] {next, col.getMin() - 1});
+            }
+            kept.add((CTCol) col.copy());
+            next = col.getMax() + 1;
+        }
+        if (next <= MAX_COLUMN) {
+            ranges.add(new long[] {next, MAX_COLUMN});
+        }
+        for (int i = worksheet.sizeOfColsArray() - 1; i >= 0; i--) {
+            worksheet.removeCols(i);
+        }
+        CTCols cols = worksheet.addNewCols();
+        List<CTCol> all = new ArrayList<>(kept);
+        for (long[] range : ranges) {
+            CTCol col = CTCol.Factory.newInstance();
+            col.setMin(range[0]);
+            col.setMax(range[1]);
+            col.setWidth(DEFAULT_COLUMN_WIDTH);
+            all.add(col);
+        }
+        Collections.sort(all, (x, y) -> Long.compare(x.getMin(), y.getMin()));
+        for (CTCol col : all) {
+            col.setStyle(style);
+            cols.addNewCol().set(col);
+        }
     }
 
     /**
