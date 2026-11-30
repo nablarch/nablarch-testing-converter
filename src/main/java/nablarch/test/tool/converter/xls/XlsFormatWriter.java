@@ -122,6 +122,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      */
     Workbook build(TestDataContainer container) {
         XSSFWorkbook workbook = new XSSFWorkbook();
+        CellStyleCache.applyTextFormatToDefaultStyle(workbook);
         CellStyleCache styles = new CellStyleCache(workbook, config);
         for (TestDataSection section : container.getSections()) {
             requireValidSheetNameLength(section.getName());

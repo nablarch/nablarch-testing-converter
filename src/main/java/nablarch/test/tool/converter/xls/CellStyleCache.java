@@ -10,7 +10,8 @@ import org.apache.poi.ss.usermodel.Workbook;
  * セルスタイルのキャッシュ。同一構成のスタイルを使い回して POI のスタイル数上限を回避する。
  *
  * <p>
- * どのスタイルも書式を文字列（{@code @}）にする。書式が「標準」のままだと、人が {@code 001} や {@code 1} と
+ * このクラスが作るスタイルは、どれも書式を文字列（{@code @}）にする。ブックの既定のスタイルは
+ * {@link #applyTextFormatToDefaultStyle} で文字列にする。書式が「標準」のままだと、人が {@code 001} や {@code 1} と
  * 入力し直したときに Excel が数値のセルにし、本体はそのセルを {@code 1.0} と読むためである。
  * </p>
  */
@@ -40,6 +41,24 @@ final class CellStyleCache {
     CellStyleCache(Workbook workbook, ExcelFormatConfig config) {
         this.workbook = workbook;
         this.config = config;
+    }
+
+    /**
+     * ブックの既定のセルスタイル（スタイル番号 0）の書式を文字列にする。
+     *
+     * <p>
+     * このクラスが作るスタイルは、どれも書式が文字列である（{@link #createTextStyle}）。しかし、人があとから足した行や
+     * 列のセルにはスタイルがなく、既定のスタイルになる。既定のスタイルの書式が「標準」のままだと、そのセルに
+     * {@code 001} や {@code 1} と入力したとき、Excel が数値セルとして保存し、本体はそのセルを {@code 1.0} と読む。
+     * このメソッドで既定のスタイルの書式を文字列にしておくと、あとから足したセルも文字列になる。
+     * ブックにつき 1 回呼ぶ。呼ぶ順は、ほかのスタイルを作る前でも後でもよい。
+     * </p>
+     *
+     * @param workbook ブック
+     */
+    static void applyTextFormatToDefaultStyle(Workbook workbook) {
+        CellStyle defaultStyle = workbook.getCellStyleAt((short) 0);
+        defaultStyle.setDataFormat(workbook.createDataFormat().getFormat(TEXT_FORMAT));
     }
 
     /**
