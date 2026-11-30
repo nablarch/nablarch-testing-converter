@@ -43,15 +43,15 @@ public final class RecordLayout {
      */
     public RecordLayout(String recordType, List<FieldDef> fields, List<List<String>> rows) {
         this.recordType = recordType;
-        this.fields = ModelPreconditions.requireNoNulls("フィールド定義のリスト", fields);
-        ModelPreconditions.requireNotEmpty("フィールド定義", this.fields);
+        this.fields = ModelPreconditions.requireNoNulls("field definitions", fields);
+        ModelPreconditions.requireNotEmpty("field definitions", this.fields);
         List<String> fieldNames = new ArrayList<>(fields.size());
         for (FieldDef field : fields) {
             fieldNames.add(field.getName());
         }
-        ModelPreconditions.requireNoDuplicates("フィールド名称", fieldNames);
-        this.rows = ModelPreconditions.requireNoNullRows("データ行のリスト", rows);
-        ModelPreconditions.requireRowsNotLongerThan("データ行", this.rows, fields.size());
+        ModelPreconditions.requireNoDuplicates("field name", fieldNames);
+        this.rows = ModelPreconditions.requireNoNullRows("rows", rows);
+        ModelPreconditions.requireRowsNotLongerThan("rows", this.rows, fields.size());
     }
 
     /** @return レコード種別（省略時は {@code null}） */

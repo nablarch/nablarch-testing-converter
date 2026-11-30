@@ -955,7 +955,7 @@ public class YamlFormatReaderInvalidInputTest {
 
         // Then
         assertThat(thrown.getMessage(),
-                containsString("固定長ファイル・電文でフィールド長を持たないフィールド定義は保持できません"));
+                containsString("A field definition without a field length cannot be held in a fixed-length file or message"));
         assertThat(thrown.getMessage(), containsString("body"));
     }
 
@@ -1307,8 +1307,8 @@ public class YamlFormatReaderInvalidInputTest {
 
         // Then
         assertThat(thrown.getMessage(),
-                containsString("可変長ファイルでフィールド長を持つフィールド定義は保持できません"));
+                containsString("A field definition with a field length cannot be held in a variable-length file"));
         assertThat("どのファイルのどのフィールドかが分かること",
-                thrown.getMessage(), containsString("フィールド名=[c1]"));
+                thrown.getMessage(), containsString("field name=[c1]"));
     }
 }

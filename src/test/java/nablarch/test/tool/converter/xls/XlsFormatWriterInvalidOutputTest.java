@@ -531,7 +531,7 @@ public class XlsFormatWriterInvalidOutputTest {
 
         // Then
         assertThat(thrown.getMessage(),
-                containsString("シート名が Excel の上限 31 文字を超えています"));
+                containsString("The sheet name exceeds the Excel limit of 31 characters"));
         assertThat(thrown.getMessage(), containsString("sheetName='" + tooLong + "'"));
         assertThat(thrown.getMessage(), containsString("length=32"));
         assertFalse("ブックは作られない", writtenBook(book).exists());
@@ -564,7 +564,7 @@ public class XlsFormatWriterInvalidOutputTest {
 
         // Then
         assertThat("禁止文字が切り詰めで消える前に、文字数で落ちる",
-                thrown.getMessage(), containsString("シート名が Excel の上限 31 文字を超えています"));
+                thrown.getMessage(), containsString("The sheet name exceeds the Excel limit of 31 characters"));
         assertThat(thrown.getMessage(), containsString("sheetName='" + hidden + "'"));
         assertFalse("ブックは作られない", writtenBook(book).exists());
     }
@@ -694,7 +694,7 @@ public class XlsFormatWriterInvalidOutputTest {
                         folder.getRoot().getAbsolutePath()));
 
         // Then
-        assertThat(thrown.getMessage(), containsString("// で始まる名前"));
+        assertThat(thrown.getMessage(), containsString("A name that starts with //"));
         assertThat(thrown.getMessage(), containsString("identifier=T"));
         assertThat(thrown.getMessage(), containsString("name='//B'"));
         assertFalse("ブックは作られない", writtenBook(book).exists());
@@ -727,7 +727,7 @@ public class XlsFormatWriterInvalidOutputTest {
                         folder.getRoot().getAbsolutePath()));
 
         // Then
-        assertThat(thrown.getMessage(), containsString("// で始まる名前"));
+        assertThat(thrown.getMessage(), containsString("A name that starts with //"));
         assertThat(thrown.getMessage(), containsString("identifier=out.csv"));
         assertThat(thrown.getMessage(), containsString("name='//b'"));
         assertFalse("ブックは作られない", writtenBook(book).exists());

@@ -151,7 +151,7 @@ public class XlsListMapGroupIdTest {
         assertThat("フレームワークと同じ", asMaps(listMap),
                 is(FrameworkOracle.listMap(dir().toString(), BOOK + "/" + SHEET, "lm")));
         assertThat("警告の件数", warnings.size(), is(1));
-        assertThat(warnings.get(0), containsString("LIST_MAP \"lm\" にグループID \"g1\""));
+        assertThat(warnings.get(0), containsString("LIST_MAP \"lm\" has group ID \"g1\""));
     }
 
     /**
@@ -182,7 +182,7 @@ public class XlsListMapGroupIdTest {
         assertThat("フレームワークと同じ", asMaps(listMap),
                 is(FrameworkOracle.listMap(dir().toString(), BOOK + "/" + SHEET, "lm")));
         assertThat("警告の件数", warnings.size(), is(2));
-        assertThat(warnings.get(1), containsString("識別子 \"lm\" の LIST_MAP が複数あります"));
+        assertThat(warnings.get(1), containsString("more than one LIST_MAP with identifier \"lm\""));
     }
 
     /**

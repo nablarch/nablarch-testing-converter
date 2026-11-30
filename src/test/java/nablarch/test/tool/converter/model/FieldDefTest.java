@@ -67,7 +67,7 @@ public class FieldDefTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("フィールド名称"));
+            assertThat(e.getMessage(), containsString("field names"));
         }
     }
 
@@ -91,7 +91,7 @@ public class FieldDefTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("データ型"));
+            assertThat(e.getMessage(), containsString("data type"));
         }
     }
 

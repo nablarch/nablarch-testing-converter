@@ -165,10 +165,10 @@ public final class TestDataConverter {
         for (Path path : stray) {
             names.add(path.getFileName().toString());
         }
-        LOGGER.warning("[" + container.getName() + "] 出力先 " + outputBase
-                + " に、今回の変換で書き出していないファイルがあります。"
-                + "変換元から消したシートや名前を変えたシートのものであれば、削除してください"
-                + "（残したまま Excel 形式へ変換すると、シートとして復元されます）: " + names);
+        LOGGER.warning("[" + container.getName() + "] output directory " + outputBase
+                + " contains files that this conversion did not write."
+                + " If they belong to sheets that were removed or renamed in the source, delete them"
+                + " (if you leave them, converting back to the Excel format restores them as sheets): " + names);
     }
 
     /**

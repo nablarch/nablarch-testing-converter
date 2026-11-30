@@ -380,7 +380,7 @@ public class YamlFormatReader implements TestDataFormatReader {
         List<FragmentView> fragments = view.getFragments();
         if (fragments.size() != alignedRecords.size()) {
             throw new IllegalStateException(
-                    "器の断片構造と原文レコードが不整合です。fragments=" + fragments.size()
+                    "The fragment structure of the parsed data does not match the source records. fragments=" + fragments.size()
                             + ", records=" + alignedRecords.size());
         }
         List<RecordLayout> records = new ArrayList<>(fragments.size());
@@ -650,8 +650,8 @@ public class YamlFormatReader implements TestDataFormatReader {
     private static void requireSameSize(int containerSize, int entrySize, String sectionKey, String group) {
         if (containerSize != entrySize) {
             throw new IllegalStateException(
-                    "器と原文エントリが不整合です。section=" + sectionKey + ", group=" + group
-                            + ", containers=" + containerSize + ", entries=" + entrySize);
+                    "The number of parsed entries does not match the number of source entries. section=" + sectionKey
+                            + ", group=" + group + ", parsed=" + containerSize + ", source=" + entrySize);
         }
     }
 }

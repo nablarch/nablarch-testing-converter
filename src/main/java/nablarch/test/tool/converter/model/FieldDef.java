@@ -43,17 +43,17 @@ public final class FieldDef {
     public FieldDef(String name, String type, String length) {
         if (name == null) {
             throw new IllegalArgumentException(
-                    "フィールド名称を持たないフィールド定義は作れません"
-                            + "（Excel 記法はフィールド名称・データ型のリストを必須としており、"
-                            + "nablarch-testing-yaml のスキーマ $defs.field_def の required は name を含みます）。"
-                            + " データ型=[" + type + "] フィールド長=[" + length + "]");
+                    "A field definition without a field name cannot be created."
+                            + " (The Excel notation requires lists of field names and data types, and"
+                            + " the \"required\" array of $defs.field_def in the nablarch-testing-yaml schema includes \"name\".)"
+                            + " data type=[" + type + "] field length=[" + length + "]");
         }
         if (type == null) {
             throw new IllegalArgumentException(
-                    "データ型を持たないフィールド定義は作れません"
-                            + "（Excel 記法はフィールド名称・データ型のリストを必須としており、"
-                            + "nablarch-testing-yaml のスキーマ $defs.field_def の required は type を含みます）。"
-                            + " フィールド名=[" + name + "] フィールド長=[" + length + "]");
+                    "A field definition without a data type cannot be created."
+                            + " (The Excel notation requires lists of field names and data types, and"
+                            + " the \"required\" array of $defs.field_def in the nablarch-testing-yaml schema includes \"type\".)"
+                            + " field name=[" + name + "] field length=[" + length + "]");
         }
         this.name = name;
         this.type = type;

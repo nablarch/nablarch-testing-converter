@@ -57,15 +57,15 @@ public abstract sealed class ColumnRowDataBlock extends TestDataBlock
     protected ColumnRowDataBlock(DataType dataType, String groupId, String identifier,
                                  List<String> columnNames, List<List<String>> rows) {
         super(dataType, groupId, identifier);
-        this.columnNames = ModelPreconditions.requireNoNulls("カラム名リスト", columnNames);
-        this.rows = ModelPreconditions.requireNoNullRows("データ行のリスト", rows);
+        this.columnNames = ModelPreconditions.requireNoNulls("column names", columnNames);
+        this.rows = ModelPreconditions.requireNoNullRows("rows", rows);
         if (this.columnNames.isEmpty() && !this.rows.isEmpty()) {
             throw new IllegalArgumentException(
-                    "カラム名を 1 件も持たないブロックはデータ行を持てません"
-                            + "（記法のテーブル系データはデータタイプと識別子の値・カラム名・"
-                            + "データ行という共通の構成を持ち、YAML ではカラム名が rows: の"
-                            + "先頭要素のキーで決まるため、カラム名が無い行は書けません）。"
-                            + " 識別子=[" + identifier + "] 行数=" + this.rows.size());
+                    "A block without column names cannot have rows."
+                            + " (Table-type data blocks in the notation have a common structure of data type, identifier value, column names and"
+                            + " rows. In YAML the column names are determined by the keys of the"
+                            + " first element of \"rows\", so a row without column names cannot be written.)"
+                            + " identifier=[" + identifier + "] row count=" + this.rows.size());
         }
     }
 

@@ -61,32 +61,32 @@ public abstract sealed class TestDataBlock
     protected TestDataBlock(DataType dataType, String groupId, String identifier) {
         if (dataType == null) {
             throw new IllegalArgumentException(
-                    "データ種別が null のデータブロックは作れません"
-                            + "（データブロックは必ず 1 つのデータタイプを持ちます。Excel 形式は"
-                            + "マーカー、YAML 形式はトップレベルキーがデータタイプから決まるため、"
-                            + "データタイプの無いブロックはどちらの形式でも書けません）。"
-                            + " グループ ID=[" + groupId + "] 識別子=[" + identifier + "]");
+                    "A data block whose data type is null cannot be created."
+                            + " (A data block always has exactly one data type. In the Excel format the"
+                            + " marker, and in the YAML format the top-level key, is determined by the data type,"
+                            + " so a block without a data type cannot be written in either format.)"
+                            + " group ID=[" + groupId + "] identifier=[" + identifier + "]");
         }
         if (dataType == DataType.DEFAULT) {
             throw new IllegalArgumentException(
-                    "データタイプ DEFAULT のデータブロックは作れません"
-                            + "（DEFAULT はフレームワーク内部用であり、YAML のトップレベルキー対応表に"
-                            + "対応する行が無いため YAML 形式では表現できません）。"
-                            + " グループ ID=[" + groupId + "] 識別子=[" + identifier + "]");
+                    "A data block with data type DEFAULT cannot be created."
+                            + " (DEFAULT is for internal use by the framework, and the YAML top-level key table"
+                            + " has no row for it, so it cannot be expressed in the YAML format.)"
+                            + " group ID=[" + groupId + "] identifier=[" + identifier + "]");
         }
         if (groupId == null) {
             throw new IllegalArgumentException(
-                    "グループ ID が null のデータブロックは作れません"
-                            + "（Excel 記法・YAML 記法とも null と空文字を区別できないため、"
-                            + "省略は空文字で表します）。"
-                            + " データ種別=[" + dataType + "] 識別子=[" + identifier + "]");
+                    "A data block whose group ID is null cannot be created."
+                            + " (Neither the Excel notation nor the YAML notation can distinguish null from an empty string,"
+                            + " so omission is expressed as an empty string.)"
+                            + " data type=[" + dataType + "] identifier=[" + identifier + "]");
         }
         if (identifier == null) {
             throw new IllegalArgumentException(
-                    "識別子が null のデータブロックは作れません"
-                            + "（識別子は記法上の必須要素です。Excel 形式は「データタイプ=識別子の値」、"
-                            + "YAML 形式は table ／ path ／ id といった必須キーで表します）。"
-                            + " データ種別=[" + dataType + "] グループ ID=[" + groupId + "]");
+                    "A data block whose identifier is null cannot be created."
+                            + " (The identifier is a required element of the notation. The Excel format writes it as \"data type=identifier value\","
+                            + " and the YAML format writes it with a required key such as table, path or id.)"
+                            + " data type=[" + dataType + "] group ID=[" + groupId + "]");
         }
         this.dataType = dataType;
         this.groupId = groupId;
@@ -121,22 +121,22 @@ public abstract sealed class TestDataBlock
                                   Set<DataType> permitted, DataType dataType) {
         if (dataType == null) {
             throw new IllegalArgumentException(
-                    "データ種別が null のデータブロックを "
-                            + blockClass.getSimpleName() + " として作ることはできません"
-                            + "（データブロックは必ず 1 つのデータタイプを持ちます。Excel 形式は"
-                            + "マーカー、YAML 形式はトップレベルキーがデータタイプから決まるため、"
-                            + "データタイプの無いブロックはどちらの形式でも書けません）。");
+                    "A data block whose data type is null cannot be created as "
+                            + blockClass.getSimpleName() + "."
+                            + " (A data block always has exactly one data type. In the Excel format the"
+                            + " marker, and in the YAML format the top-level key, is determined by the data type,"
+                            + " so a block without a data type cannot be written in either format.)");
         }
         if (!permitted.contains(dataType)) {
             throw new IllegalArgumentException(
-                    "データ種別 " + dataType.getName() + " のデータブロックを "
-                            + blockClass.getSimpleName() + " として作ることはできません"
-                            + "（データタイプとブロックの形は 1:1 に対応します。YAML 形式は"
-                            + "データタイプごとに専用のトップレベルキーを使い、キーごとにブロックの形が"
-                            + "スキーマで決まっているため、系統の違う組はスキーマ違反の YAML にしか"
-                            + "なりません。Excel 形式では書けてしまいますが、読み戻すと別種の"
-                            + "ブロックになります）。"
-                            + " " + blockClass.getSimpleName() + " が取りうるデータ種別=" + permitted);
+                    "A data block with data type " + dataType.getName() + " cannot be created as "
+                            + blockClass.getSimpleName() + "."
+                            + " (Data types and block shapes correspond one to one. The YAML format"
+                            + " uses a dedicated top-level key for each data type, and the shape of the block is"
+                            + " fixed by the schema for each key, so a mismatched pair can only produce YAML that"
+                            + " violates the schema. The Excel format can write it, but reading it back gives a block of a different"
+                            + " kind.)"
+                            + " " + blockClass.getSimpleName() + " accepts data types=" + permitted);
         }
     }
 }

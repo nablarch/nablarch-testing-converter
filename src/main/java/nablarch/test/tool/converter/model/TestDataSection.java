@@ -38,12 +38,12 @@ public final class TestDataSection {
     public TestDataSection(String name, List<TestDataBlock> blocks) {
         if (name == null) {
             throw new IllegalArgumentException(
-                    "読み込み単位の名前を持たないセクションは作れません"
-                            + "（名前は呼び出し側がデータを引き当てるためのキーであり、"
-                            + "Excel 形式ではシート名、YAML 形式ではファイル名になります）。");
+                    "A section without a name cannot be created."
+                            + " (The name is the key the caller uses to look up data,"
+                            + " and is the sheet name in the Excel format and the file name in the YAML format.)");
         }
         this.name = name;
-        this.blocks = ModelPreconditions.requireNoNulls("データブロックのリスト", blocks);
+        this.blocks = ModelPreconditions.requireNoNulls("blocks", blocks);
     }
 
     /** @return シート名／ファイル名（拡張子なし） */

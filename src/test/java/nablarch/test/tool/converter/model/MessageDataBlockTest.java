@@ -53,7 +53,7 @@ public class MessageDataBlockTest {
                     null, new LinkedHashMap<>(), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブ"));
+            assertThat(e.getMessage(), containsString("directives"));
         }
     }
 
@@ -64,7 +64,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), null, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("FW 制御ヘッダフィールド"));
+            assertThat(e.getMessage(), containsString("FW header fields"));
         }
     }
 
@@ -84,7 +84,7 @@ public class MessageDataBlockTest {
                     nullKey, new LinkedHashMap<>(), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブのキーに null は指定できません"));
+            assertThat(e.getMessage(), containsString("directives: null is not allowed as a key"));
         }
 
         // Given: 値が null
@@ -95,7 +95,7 @@ public class MessageDataBlockTest {
                     nullValue, new LinkedHashMap<>(), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブ \"text-encoding\" の値が null です"));
+            assertThat(e.getMessage(), containsString("directives \"text-encoding\": the value is null"));
         }
     }
 
@@ -113,7 +113,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), nullKey, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("FW 制御ヘッダフィールドのキーに null は指定できません"));
+            assertThat(e.getMessage(), containsString("FW header fields: null is not allowed as a key"));
         }
 
         // Given: 値が null
@@ -124,7 +124,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), nullValue, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("FW 制御ヘッダフィールド \"requestId\" の値が null です"));
+            assertThat(e.getMessage(), containsString("FW header fields \"requestId\": the value is null"));
         }
     }
 
@@ -135,7 +135,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), new LinkedHashMap<>(), null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("レコードレイアウトのリスト"));
+            assertThat(e.getMessage(), containsString("record layouts"));
         }
     }
 
@@ -211,7 +211,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), new LinkedHashMap<>(), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("本文レコードを 1 件も持たない電文ブロックは作れません"));
+            assertThat(e.getMessage(), containsString("A message block without body records cannot be created"));
         }
     }
 
@@ -233,7 +233,7 @@ public class MessageDataBlockTest {
                     new LinkedHashMap<>(), records);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド長を持たないフィールド定義は保持できません"));
+            assertThat(e.getMessage(), containsString("A field definition without a field length cannot be held"));
         }
     }
 }

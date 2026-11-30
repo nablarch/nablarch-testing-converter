@@ -1072,7 +1072,7 @@ public class XlsFormatReaderTest {
             assertThat(handler.messages.get(0), containsString("readTableWithDuplicateColumnEmitsWarnAndDeduplicatesLastWins"));
             assertThat(handler.messages.get(0), containsString("MY_TABLE"));
             assertThat(handler.messages.get(0), containsString("COL_X"));
-            assertThat(handler.messages.get(0), containsString("3 列目"));
+            assertThat(handler.messages.get(0), containsString("column 3"));
         } finally {
             logger.setUseParentHandlers(true);
             logger.removeHandler(handler);
@@ -1320,8 +1320,8 @@ public class XlsFormatReaderTest {
             assertThat(handler.messages.size(), is(1));
             // ブック名・シート名はどちらもリソース名全体
             assertThat(handler.messages.get(0), is(
-                    "[" + resource + "] シート \"" + resource + "\" のブロック \"m\""
-                            + " に重複カラム名 \"ZCOL_A\" があります。3 列目の値を採用します。"));
+                    "[" + resource + "] sheet \"" + resource + "\": block \"m\""
+                            + " has duplicate column name \"ZCOL_A\". The value in column 3 is used."));
             // 後勝ちで 1 件に絞られる
             ListMapBlock listMap = (ListMapBlock) container.getSections().get(0).getBlocks().get(0);
             assertThat(listMap.getColumnNames(), is(Arrays.asList("ZCOL_A", "ACOL")));

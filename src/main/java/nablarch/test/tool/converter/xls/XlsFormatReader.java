@@ -118,9 +118,9 @@ public class XlsFormatReader implements TestDataFormatReader {
                 if (processed.add(singleKey(type, header.getIdentifier()))) {
                     blocks.add(readListMapBlock(basePath, resourceName, header));
                 } else {
-                    LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
-                            + "\" に、識別子 \"" + header.getIdentifier() + "\" の LIST_MAP が複数あります。"
-                            + "テスティングフレームワークは最初のものだけを読むため、2 つ目以降を出力しません。");
+                    LOGGER.warning("[" + bookName(resourceName) + "] sheet \"" + sheetName(resourceName)
+                            + "\" has more than one LIST_MAP with identifier \"" + header.getIdentifier() + "\"."
+                            + " The testing framework reads only the first one, so the second and later ones are not written.");
                 }
             } else if (type == DataType.MESSAGE) {
                 if (processed.add(singleKey(type, header.getIdentifier()))) {
@@ -193,10 +193,10 @@ public class XlsFormatReader implements TestDataFormatReader {
     private TestDataBlock readListMapBlock(String basePath, String resourceName, BlockHeader header) {
         // 本体は LIST_MAP のグループ ID を使わないため、書かれていれば外して警告する。
         if (!header.getGroupId().isEmpty()) {
-            LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
-                    + "\" の LIST_MAP \"" + header.getIdentifier() + "\" にグループID \"" + header.getGroupId()
-                    + "\" が書かれています。テスティングフレームワークは LIST_MAP のグループIDを使わないため、"
-                    + "グループIDを除いて出力します。");
+            LOGGER.warning("[" + bookName(resourceName) + "] sheet \"" + sheetName(resourceName)
+                    + "\": LIST_MAP \"" + header.getIdentifier() + "\" has group ID \"" + header.getGroupId()
+                    + "\". The testing framework does not use the group ID of LIST_MAP, "
+                    + "so the block is written without the group ID.");
         }
         // readListMap() の Map は記述順を保たないため、列順は別途取得する。
         List<String> rawColumnNames = accessor.readListMapColumnNames(basePath, resourceName, header.getIdentifier());
@@ -483,11 +483,11 @@ public class XlsFormatReader implements TestDataFormatReader {
      */
     private int readFieldDefs(List<List<String>> bodyLines, int idx, List<String> names,
             boolean fixed, List<RecordLayout> records, String recordType, FragmentView fragment) {
-        List<String> originalTypes = tail(requireLine(bodyLines, idx, names, "型行"));
+        List<String> originalTypes = tail(requireLine(bodyLines, idx, names, "type row"));
         idx++;
         List<String> originalLengths = null;
         if (fixed) {
-            originalLengths = tail(requireLine(bodyLines, idx, names, "長さ行"));
+            originalLengths = tail(requireLine(bodyLines, idx, names, "length row"));
             idx++;
         }
         List<FieldDef> fields = new ArrayList<>(names.size());
@@ -516,7 +516,7 @@ public class XlsFormatReader implements TestDataFormatReader {
             FragmentView fragment, List<RecordLayout> records, String recordType, List<FieldDef> fields) {
         List<List<String>> rows = new ArrayList<>(fragment.getValues().size());
         for (int v = 0; v < fragment.getValues().size(); v++) {
-            requireLine(bodyLines, idx, names, "値行");
+            requireLine(bodyLines, idx, names, "value row");
             idx++;
             Map<String, String> valueMap = fragment.getValues().get(v);
             List<String> row = new ArrayList<>(names.size());
@@ -542,7 +542,8 @@ public class XlsFormatReader implements TestDataFormatReader {
     private static List<String> requireLine(List<List<String>> bodyLines, int idx, List<String> names, String rowKind) {
         if (idx >= bodyLines.size()) {
             throw new IllegalStateException(
-                    "器の断片構造と生行が不整合です。断片 names=" + names + " の" + rowKind + "が生行に存在しません。");
+                    "The fragment structure of the parsed data does not match the source rows. The " + rowKind
+                            + " for fragment names=" + names + " was not found.");
         }
         return bodyLines.get(idx);
     }
@@ -660,22 +661,21 @@ public class XlsFormatReader implements TestDataFormatReader {
                 (ungrouped.contains(index) ? moved : dropped).add(headers.get(index).getIdentifier());
             }
             boolean sendSync = XlsDataTypeUtil.isSendSyncType(header.getType());
-            String prefix = "[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
-                    + "\" では、データタイプ \"" + header.getType().getName()
-                    + "\"・グループID \"" + header.getGroupId()
-                    + "\" のデータブロックの間に別のデータブロックが挟まっています。"
-                    + "テスティングフレームワークは Excel 形式では後ろのデータブロックを"
-                    + (sendSync ? "グループとして読みません。" : "読みません。");
+            String prefix = "[" + bookName(resourceName) + "] sheet \"" + sheetName(resourceName)
+                    + "\": another data block is interleaved between the data blocks with data type \"" + header.getType().getName()
+                    + "\" and group ID \"" + header.getGroupId() + "\". "
+                    + "The testing framework does not read the later data blocks in the Excel format"
+                    + (sendSync ? " as a group." : ".");
             if (!dropped.isEmpty()) {
-                LOGGER.warning(prefix + "このため、次のデータブロックを出力しません"
-                        + (sendSync ? "（識別子で読む場合も、前にある同じ識別子のデータブロックが読まれます）" : "")
+                LOGGER.warning(prefix + " The following data blocks are not written"
+                        + (sendSync ? " (even if they are read by identifier, the earlier data block with the same identifier is read instead)" : "")
                         + ": " + dropped);
             }
             if (!moved.isEmpty()) {
                 LOGGER.warning(prefix + (header.getGroupId().isEmpty()
-                        ? "ただし、次のデータブロックは、識別子で読む場合は Excel 形式でも読まれるため、出力します: "
-                        : "ただし、次のデータブロックは、グループIDを問わず識別子で読む場合は"
-                                + " Excel 形式でも読まれるため、グループIDを除いて出力します: ") + moved);
+                        ? " However, the following data blocks are written because they are read by identifier even in the Excel format: "
+                        : " However, the following data blocks are written without the group ID because they are read by identifier"
+                                + " regardless of group ID, even in the Excel format: ") + moved);
             }
         }
     }
@@ -812,10 +812,10 @@ public class XlsFormatReader implements TestDataFormatReader {
      */
     private static List<String> deduplicateColumnNames(List<String> columnNames, String resourceName, String blockId) {
         return DuplicateColumnNames.remove(columnNames, (name, adoptedColumn) ->
-                LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
-                        + "\" のブロック \"" + blockId
-                        + "\" に重複カラム名 \"" + name + "\" があります。"
-                        + adoptedColumn + " 列目の値を採用します。"));
+                LOGGER.warning("[" + bookName(resourceName) + "] sheet \"" + sheetName(resourceName)
+                        + "\": block \"" + blockId
+                        + "\" has duplicate column name \"" + name + "\". The value in column "
+                        + adoptedColumn + " is used."));
     }
 
     /**

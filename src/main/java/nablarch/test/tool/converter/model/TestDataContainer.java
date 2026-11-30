@@ -41,12 +41,12 @@ public final class TestDataContainer {
     public TestDataContainer(String name, List<TestDataSection> sections) {
         if (name == null) {
             throw new IllegalArgumentException(
-                    "器の名前を持たないコンテナは作れません"
-                            + "（名前はテストクラスと 1 対 1 に対応する引き当てキーであり、"
-                            + "Excel 形式ではブック名、YAML 形式ではディレクトリ名になります）。");
+                    "A container without a name cannot be created."
+                            + " (The name is the lookup key that corresponds one to one with a test class,"
+                            + " and is the book name in the Excel format and the directory name in the YAML format.)");
         }
         this.name = name;
-        this.sections = ModelPreconditions.requireNoNulls("読み込み単位のリスト", sections);
+        this.sections = ModelPreconditions.requireNoNulls("sections", sections);
     }
 
     /** @return ブック名／ディレクトリ名（拡張子なし） */

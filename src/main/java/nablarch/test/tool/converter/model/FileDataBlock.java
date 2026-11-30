@@ -78,8 +78,8 @@ public final class FileDataBlock extends TestDataBlock {
                          Map<String, String> directives, List<RecordLayout> records) {
         super(dataType, groupId, identifier);
         requireDataTypeOf(FileDataBlock.class, PERMITTED_TYPES, dataType);
-        this.directives = ModelPreconditions.requireNoNulls("ディレクティブ", directives);
-        this.records = ModelPreconditions.requireNoNulls("レコードレイアウトのリスト", records);
+        this.directives = ModelPreconditions.requireNoNulls("directives", directives);
+        this.records = ModelPreconditions.requireNoNulls("record layouts", records);
         if (getFileType() == FileType.FIXED) {
             ModelPreconditions.requireLengths(this.records, identifier);
         } else {

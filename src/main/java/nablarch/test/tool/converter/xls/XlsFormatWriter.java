@@ -145,8 +145,8 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     private static void requireValidSheetNameLength(String sheetName) {
         if (sheetName.length() > MAX_SHEET_NAME_LENGTH) {
             throw new IllegalArgumentException(
-                    "シート名が Excel の上限 " + MAX_SHEET_NAME_LENGTH + " 文字を超えています。"
-                            + "切り詰めると別名になり読み込み単位を引き当てられなくなるため、変換を中止しました。"
+                    "The sheet name exceeds the Excel limit of " + MAX_SHEET_NAME_LENGTH + " characters."
+                            + " Truncating it would produce a different name and the section could no longer be looked up, so the conversion was aborted."
                             + " sheetName='" + sheetName + "', length=" + sheetName.length());
         }
     }
@@ -354,9 +354,9 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
             String recordType = record.getRecordType();
             if (i > 0 && (recordType == null || recordType.isEmpty())) {
                 throw new IllegalStateException(
-                        "2 レコード目以降のレコード種別は省略できません"
-                                + "（列 0 が空だと本体パーサが直前レコードのデータ行と誤読します）。"
-                                + " identifier=[" + identifier + "] レコード番号=" + i);
+                        "The record type of the second and later records cannot be omitted."
+                                + " (If column 0 is empty, the testing framework's parser reads the row as a data row of the preceding record.)"
+                                + " identifier=[" + identifier + "] record number=" + i);
             }
             appendRecord(l, record, fixed, numbered);
         }

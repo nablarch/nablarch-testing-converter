@@ -1266,7 +1266,7 @@ public class XlsFormatReaderRealFileTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("本文レコードを 1 件も持たない電文ブロックは作れません"));
+                    containsString("A message block without body records cannot be created"));
         }
     }
 

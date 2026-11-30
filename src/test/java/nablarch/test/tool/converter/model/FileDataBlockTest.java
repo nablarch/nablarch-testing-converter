@@ -68,7 +68,7 @@ public class FileDataBlockTest {
             new FileDataBlock(DataType.SETUP_FIXED, "", "t.dat", null, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブ"));
+            assertThat(e.getMessage(), containsString("directives"));
         }
     }
 
@@ -89,7 +89,7 @@ public class FileDataBlockTest {
             new FileDataBlock(DataType.SETUP_FIXED, "", "t.dat", directives, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブのキーに null は指定できません"));
+            assertThat(e.getMessage(), containsString("directives: null is not allowed as a key"));
         }
     }
 
@@ -109,7 +109,7 @@ public class FileDataBlockTest {
             new FileDataBlock(DataType.SETUP_FIXED, "", "t.dat", directives, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("ディレクティブ \"text-encoding\" の値が null です"));
+            assertThat(e.getMessage(), containsString("directives \"text-encoding\": the value is null"));
         }
     }
 
@@ -137,7 +137,7 @@ public class FileDataBlockTest {
                     new LinkedHashMap<>(), null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("レコードレイアウトのリスト"));
+            assertThat(e.getMessage(), containsString("record layouts"));
         }
     }
 
@@ -151,7 +151,7 @@ public class FileDataBlockTest {
                     new LinkedHashMap<>(), records);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("レコードレイアウトのリスト"));
+            assertThat(e.getMessage(), containsString("record layouts"));
         }
     }
 
@@ -199,7 +199,7 @@ public class FileDataBlockTest {
      * {@code DataType} に定数が増えても自動で追随する。ただし補集合が空になるとループが 0 回になり
      * 無条件に緑になるため、<b>要素数そのものも主張する</b>。
      * メッセージは生成時の系統検査 {@code requireDataTypeOf} のものであることまで主張する
-     * （{@code "が取りうるデータ種別="} は同メソッド固有の断片で、{@code fileTypeOf} が独自の
+     * （{@code "accepts data types="} は同メソッド固有の断片で、{@code fileTypeOf} が独自の
      * メッセージで投げる実装に差し替わると落ちる）。
      * </p>
      */
@@ -225,7 +225,7 @@ public class FileDataBlockTest {
                         e.getMessage(), containsString("FileDataBlock"));
                 // 生成時と同じ検査（TestDataBlock#requireDataTypeOf）による拒否であること
                 assertThat("requireDataTypeOf の検査によるメッセージであるべき: " + notFileType,
-                        e.getMessage(), containsString("が取りうるデータ種別="));
+                        e.getMessage(), containsString("accepts data types="));
             }
         }
     }
@@ -255,10 +255,10 @@ public class FileDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat("データ種別が null である旨がメッセージに出るべき",
-                    e.getMessage(), containsString("データ種別が null"));
+                    e.getMessage(), containsString("whose data type is null"));
             // 拒否の趣旨（データタイプの無いブロックはどちらの形式でも書けない）であること
             assertThat("データタイプの無いブロックはどちらの形式でも書けない旨がメッセージに出るべき",
-                    e.getMessage(), containsString("どちらの形式でも書けません"));
+                    e.getMessage(), containsString("cannot be written in either format"));
             assertThat("ブロック名がメッセージに出るべき",
                     e.getMessage(), containsString("FileDataBlock"));
         }
@@ -310,7 +310,7 @@ public class FileDataBlockTest {
             new FileDataBlock(DataType.SETUP_FIXED, "", "t.dat", new LinkedHashMap<>(), records);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド長を持たないフィールド定義は保持できません"));
+            assertThat(e.getMessage(), containsString("A field definition without a field length cannot be held"));
         }
     }
 
@@ -334,7 +334,7 @@ public class FileDataBlockTest {
                 new FileDataBlock(fixedType, "", "t.dat", new LinkedHashMap<>(), records);
                 fail("IllegalArgumentException が送出されるべき: " + fixedType);
             } catch (IllegalArgumentException e) {
-                assertThat(e.getMessage(), containsString("フィールド長を持たないフィールド定義は保持できません"));
+                assertThat(e.getMessage(), containsString("A field definition without a field length cannot be held"));
             }
         }
 
@@ -384,7 +384,7 @@ public class FileDataBlockTest {
             new FileDataBlock(DataType.SETUP_VARIABLE, "", "t.csv", new LinkedHashMap<>(), records);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("可変長ファイルでフィールド長を持つフィールド定義は保持できません"));
+            assertThat(e.getMessage(), containsString("A field definition with a field length cannot be held in a variable-length file"));
         }
     }
 
@@ -420,8 +420,8 @@ public class FileDataBlockTest {
                     fail("IllegalArgumentException が送出されるべき: " + variableType + " length=[" + length + "]");
                 } catch (IllegalArgumentException e) {
                     assertThat(e.getMessage(),
-                            containsString("可変長ファイルでフィールド長を持つフィールド定義は保持できません"));
-                    assertThat("どのフィールドが原因かが分かること", e.getMessage(), containsString("フィールド名=[id]"));
+                            containsString("A field definition with a field length cannot be held in a variable-length file"));
+                    assertThat("どのフィールドが原因かが分かること", e.getMessage(), containsString("field name=[id]"));
                 }
             }
         }

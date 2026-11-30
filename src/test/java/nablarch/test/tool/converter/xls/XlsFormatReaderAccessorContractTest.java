@@ -221,7 +221,7 @@ public class XlsFormatReaderAccessorContractTest {
             new XlsFormatReader(accessor).read(DIR, resource);
             fail("should throw IllegalStateException");
         } catch (IllegalStateException e) {
-            assertThat(e.getMessage(), containsString("型行"));
+            assertThat(e.getMessage(), containsString("type row"));
             assertThat(e.getMessage(), containsString("ZF"));
         }
     }
@@ -253,7 +253,7 @@ public class XlsFormatReaderAccessorContractTest {
             new XlsFormatReader(accessor).read(DIR, resource);
             fail("should throw IllegalArgumentException");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データ型を持たないフィールド定義は作れません"));
+            assertThat(e.getMessage(), containsString("A field definition without a data type cannot be created"));
             assertThat(e.getMessage(), containsString("AF"));
         }
     }
@@ -287,7 +287,7 @@ public class XlsFormatReaderAccessorContractTest {
             fail("should throw IllegalArgumentException");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("固定長ファイル・電文でフィールド長を持たないフィールド定義は保持できません"));
+                    containsString("A field definition without a field length cannot be held in a fixed-length file or message"));
             assertThat(e.getMessage(), containsString("AF"));
         }
     }

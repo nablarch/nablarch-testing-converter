@@ -48,7 +48,7 @@ public class TableDataBlockTest {
             new TableDataBlock(DataType.SETUP_TABLE_DATA, "", "emp", null, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("カラム名リスト"));
+            assertThat(e.getMessage(), containsString("column names"));
         }
     }
 
@@ -59,7 +59,7 @@ public class TableDataBlockTest {
                     Arrays.asList("id", null), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("カラム名リスト"));
+            assertThat(e.getMessage(), containsString("column names"));
         }
     }
 
@@ -69,7 +69,7 @@ public class TableDataBlockTest {
             new TableDataBlock(DataType.SETUP_TABLE_DATA, "", "emp", List.of("id"), null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データ行のリスト"));
+            assertThat(e.getMessage(), containsString("rows must not be null"));
         }
     }
 
@@ -82,7 +82,7 @@ public class TableDataBlockTest {
                     Arrays.asList(List.of("1"), null));
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データ行のリスト"));
+            assertThat(e.getMessage(), containsString("rows: element 2 is null"));
         }
     }
 
@@ -144,7 +144,7 @@ public class TableDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("カラム名を 1 件も持たないブロックはデータ行を持てません"));
+                    containsString("A block without column names cannot have rows"));
         }
     }
 
@@ -170,7 +170,7 @@ public class TableDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("カラム名を 1 件も持たないブロックはデータ行を持てません"));
+                    containsString("A block without column names cannot have rows"));
         }
     }
 

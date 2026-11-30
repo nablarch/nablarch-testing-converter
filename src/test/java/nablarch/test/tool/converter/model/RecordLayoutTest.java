@@ -58,7 +58,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", List.of(), List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド定義は 1 件以上必要です"));
+            assertThat(e.getMessage(), containsString("field definitions must have at least one element"));
         }
     }
 
@@ -71,7 +71,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", fields, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド名称"));
+            assertThat(e.getMessage(), containsString("field name"));
             assertThat(e.getMessage(), containsString("f1"));
         }
     }
@@ -97,8 +97,8 @@ public class RecordLayoutTest {
             new RecordLayout("data", fields, rows);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データ行"));
-            assertThat(e.getMessage(), containsString("1 件目"));
+            assertThat(e.getMessage(), containsString("rows: element 1 has 3 values"));
+            assertThat(e.getMessage(), containsString("element 1"));
             assertThat(e.getMessage(), containsString("3"));
             assertThat(e.getMessage(), containsString("2"));
         }
@@ -131,7 +131,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", fields, rows);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("2 件目"));
+            assertThat(e.getMessage(), containsString("element 2"));
         }
     }
 
@@ -142,7 +142,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", null, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド定義のリスト"));
+            assertThat(e.getMessage(), containsString("field definitions"));
         }
     }
 
@@ -154,7 +154,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", fields, List.of());
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("フィールド定義のリスト"));
+            assertThat(e.getMessage(), containsString("field definitions"));
         }
     }
 
@@ -164,7 +164,7 @@ public class RecordLayoutTest {
             new RecordLayout("data", List.of(new FieldDef("id", "数値", "5")), null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データ行のリスト"));
+            assertThat(e.getMessage(), containsString("rows must not be null"));
         }
     }
 

@@ -40,7 +40,7 @@ final class ModelPreconditions {
         for (int i = 0; i < list.size(); i++) {
             if (list.get(i) == null) {
                 throw new IllegalArgumentException(
-                        label + "の " + (i + 1) + " 件目が null です。" + REASON);
+                        label + ": element " + (i + 1) + " is null." + REASON);
             }
         }
         return list;
@@ -75,11 +75,11 @@ final class ModelPreconditions {
         requireNotNull(label, map);
         for (Map.Entry<String, String> entry : map.entrySet()) {
             if (entry.getKey() == null) {
-                throw new IllegalArgumentException(label + "のキーに null は指定できません。" + MAP_REASON);
+                throw new IllegalArgumentException(label + ": null is not allowed as a key." + MAP_REASON);
             }
             if (entry.getValue() == null) {
                 throw new IllegalArgumentException(
-                        label + " \"" + entry.getKey() + "\" の値が null です。" + MAP_REASON);
+                        label + " \"" + entry.getKey() + "\": the value is null." + MAP_REASON);
             }
         }
         return map;
@@ -95,8 +95,8 @@ final class ModelPreconditions {
     static void requireNotEmpty(String label, List<?> list) {
         if (list.isEmpty()) {
             throw new IllegalArgumentException(
-                    label + "は 1 件以上必要です"
-                            + "（記法はフィールドを持たないレコードレイアウトを認めていません）。");
+                    label + " must have at least one element."
+                            + " (The notation does not allow a record layout that has no fields.)");
         }
     }
 
@@ -118,12 +118,12 @@ final class ModelPreconditions {
             for (FieldDef field : record.getFields()) {
                 if (field.getLength() == null) {
                     throw new IllegalArgumentException(
-                            "固定長ファイル・電文でフィールド長を持たないフィールド定義は保持できません"
-                                    + "（記法はフィールド名称・データ型・フィールド長の 3 リストが"
-                                    + "同サイズであることを求めており、長さを落とすと記法どおりには"
-                                    + "書き出せません）。"
-                                    + " 識別子=[" + identifier + "] レコード番号=" + i
-                                    + " フィールド名=[" + field.getName() + "]");
+                            "A field definition without a field length cannot be held in a fixed-length file or message."
+                                    + " (The notation requires the field name, data type and field length lists to have the same size, "
+                                    + "so a definition without a length "
+                                    + "cannot be written as the notation requires.)"
+                                    + " identifier=[" + identifier + "] record number=" + i
+                                    + " field name=[" + field.getName() + "]");
                 }
             }
         }
@@ -148,12 +148,12 @@ final class ModelPreconditions {
             for (FieldDef field : record.getFields()) {
                 if (field.getLength() != null) {
                     throw new IllegalArgumentException(
-                            "可変長ファイルでフィールド長を持つフィールド定義は保持できません"
-                                    + "（記法は可変長ファイルにフィールド長行を持たないため、"
-                                    + "書き出す先がありません）。"
-                                    + " 識別子=[" + identifier + "] レコード番号=" + i
-                                    + " フィールド名=[" + field.getName() + "]"
-                                    + " フィールド長=[" + field.getLength() + "]");
+                            "A field definition with a field length cannot be held in a variable-length file."
+                                    + " (The notation has no field length row for a variable-length file, "
+                                    + "so there is no place to write it.)"
+                                    + " identifier=[" + identifier + "] record number=" + i
+                                    + " field name=[" + field.getName() + "]"
+                                    + " field length=[" + field.getLength() + "]");
                 }
             }
         }
@@ -176,9 +176,9 @@ final class ModelPreconditions {
             int size = rows.get(i).size();
             if (size > limit) {
                 throw new IllegalArgumentException(
-                        label + "の " + (i + 1) + " 件目の要素数 " + size
-                                + " がフィールド定義の件数 " + limit + " を超えています"
-                                + "（記法は値の不足だけを認め、余りの値を書く場所がありません）。");
+                        label + ": element " + (i + 1) + " has " + size
+                                + " values, exceeding the number of field definitions " + limit + "."
+                                + " (The notation allows missing values only; there is no place to write extra values.)");
             }
         }
     }
@@ -201,20 +201,20 @@ final class ModelPreconditions {
         for (String name : names) {
             if (!seen.add(name)) {
                 throw new IllegalArgumentException(
-                        label + " \"" + name + "\" が重複しています"
-                                + "（同一レコード種別内で名前は重複できません）。");
+                        label + " \"" + name + "\" is duplicated."
+                                + " (Names must be unique within a record type.)");
             }
         }
     }
 
     /** Map のキー・値の {@code null} を拒む理由。例外メッセージの共通部分。 */
     private static final String MAP_REASON =
-            "（記法はキー名と値の 2 要素で記述することを定めており、null に当たる書き方がありません）。";
+            " (The notation writes each entry as a key and a value and has no way to write null.)";
 
     /** {@code null} を拒む理由。例外メッセージの共通部分。 */
     private static final String REASON =
-            "（記法は「空である」ことと「無い」ことを区別せず、null に当たる書き方がありません。"
-                    + "「無い」ことは要素 0 件で表してください）。";
+            " (The notation does not distinguish \"empty\" from \"absent\" and has no way to write null. "
+                    + "Express \"absent\" with zero elements.)";
 
     /**
      * {@code null} でないことを検査する。
@@ -225,7 +225,7 @@ final class ModelPreconditions {
      */
     private static void requireNotNull(String label, Object value) {
         if (value == null) {
-            throw new IllegalArgumentException(label + "に null は指定できません。" + REASON);
+            throw new IllegalArgumentException(label + " must not be null." + REASON);
         }
     }
 }

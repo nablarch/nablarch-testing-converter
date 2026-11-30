@@ -71,17 +71,17 @@ public final class MessageDataBlock extends TestDataBlock {
                             Map<String, String> fwHeaderFields, List<RecordLayout> records) {
         super(dataType, groupId, identifier);
         requireDataTypeOf(MessageDataBlock.class, PERMITTED_TYPES, dataType);
-        this.directives = ModelPreconditions.requireNoNulls("ディレクティブ", directives);
-        this.fwHeaderFields = ModelPreconditions.requireNoNulls("FW 制御ヘッダフィールド", fwHeaderFields);
-        this.records = ModelPreconditions.requireNoNulls("レコードレイアウトのリスト", records);
+        this.directives = ModelPreconditions.requireNoNulls("directives", directives);
+        this.fwHeaderFields = ModelPreconditions.requireNoNulls("FW header fields", fwHeaderFields);
+        this.records = ModelPreconditions.requireNoNulls("record layouts", records);
         if (this.records.isEmpty()) {
             throw new IllegalArgumentException(
-                    "本文レコードを 1 件も持たない電文ブロックは作れません"
-                            + "（レコード 0 件の電文を表す書き方が記法に無く、電文が存在しない場合は"
-                            + "データブロックごと省略します。YAML スキーマの電文系 3 定義は"
-                            + " records.minItems = 1 です。0 バイトの空ファイル特例はファイルに限られ、"
-                            + "電文には及びません）。"
-                            + " 識別子=[" + identifier + "]");
+                    "A message block without body records cannot be created."
+                            + " (The notation has no way to write a message with zero records; when no message exists,"
+                            + " the whole data block is omitted. The three message definitions of the YAML schema require"
+                            + " records.minItems = 1. The exception for a zero-byte empty file applies to files only,"
+                            + " not to messages.)"
+                            + " identifier=[" + identifier + "]");
         }
         ModelPreconditions.requireLengths(this.records, identifier);
     }

@@ -35,8 +35,8 @@ public final class ListMapBlock extends ColumnRowDataBlock {
                         List<String> columnNames, List<List<String>> rows) {
         super(DataType.LIST_MAP, groupId, identifier, columnNames, rows);
         if (!groupId.isEmpty()) {
-            throw new IllegalArgumentException("LIST_MAP のデータブロックはグループ ID を持てません"
-                    + "（テスティングフレームワークは LIST_MAP を ID だけで引き当てる）。"
+            throw new IllegalArgumentException("A LIST_MAP data block cannot have a group ID."
+                    + " (The testing framework looks up LIST_MAP by ID only.)"
                     + " groupId=[" + groupId + "] identifier=[" + identifier + "]");
         }
     }

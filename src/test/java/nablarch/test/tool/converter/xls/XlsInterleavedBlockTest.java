@@ -394,9 +394,9 @@ public class XlsInterleavedBlockTest {
 
         // Then (i) 出力しないものと、グループ ID を外して出力するものの警告
         assertThat("警告の件数", warnings.size(), is(2));
-        assertThat(warnings.get(0), containsString("このため、次のデータブロックを出力しません"
-                + "（識別子で読む場合も、前にある同じ識別子のデータブロックが読まれます）: [B]"));
-        assertThat(warnings.get(1), containsString("グループIDを除いて出力します: [C]"));
+        assertThat(warnings.get(0), containsString("The following data blocks are not written"
+                + " (even if they are read by identifier, the earlier data block with the same identifier is read instead): [B]"));
+        assertThat(warnings.get(1), containsString("regardless of group ID, even in the Excel format: [C]"));
 
         // Then (ii) C はグループ ID を外して、元の位置に出力する
         assertThat(tableKeys(container), is(java.util.Arrays.asList("g1/A", "g2/B", "/C")));
@@ -475,7 +475,7 @@ public class XlsInterleavedBlockTest {
 
         // Then
         assertThat("警告の件数", warnings.size(), is(1));
-        assertThat(warnings.get(0), containsString("Excel 形式でも読まれるため、出力します: [C]"));
+        assertThat(warnings.get(0), containsString("because they are read by identifier even in the Excel format: [C]"));
         assertThat(tableKeys(container), is(java.util.Arrays.asList("/A", "g/B", "/C")));
         DataType type = DataType.RESPONSE_BODY_MESSAGES;
         assertThat(byIdentifier(outDir().toString(), SHEET, "C", type, false),

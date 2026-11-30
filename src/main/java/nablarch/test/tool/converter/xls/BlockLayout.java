@@ -60,7 +60,7 @@ final class BlockLayout {
         for (String cell : cells) {
             if (cell.startsWith(XlsFormatWriter.COMMENT_PREFIX)) {
                 throw new IllegalArgumentException(
-                        "// で始まる名前は、Excel 形式ではコメントとして読み飛ばされるため書き出せません。"
+                        "A name that starts with // cannot be written because the Excel format skips it as a comment."
                                 + " dataType=" + dataType.getName() + ", identifier=" + identifier
                                 + ", name='" + cell + "'");
             }

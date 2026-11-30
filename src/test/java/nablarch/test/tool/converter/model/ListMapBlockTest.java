@@ -54,7 +54,7 @@ public class ListMapBlockTest {
                 () -> new ListMapBlock("g1", "lm", List.of("k"), List.of(List.of("v"))));
 
         // Then
-        assertThat(e.getMessage(), containsString("グループ ID を持てません"));
+        assertThat(e.getMessage(), containsString("cannot have a group ID"));
         assertThat(e.getMessage(), containsString("groupId=[g1]"));
     }
 }

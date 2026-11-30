@@ -61,7 +61,7 @@ public class TestDataContainerTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("器の名前"));
+            assertThat(e.getMessage(), containsString("without a name"));
         }
     }
 
@@ -72,7 +72,7 @@ public class TestDataContainerTest {
             new TestDataContainer("book", null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("読み込み単位のリスト"));
+            assertThat(e.getMessage(), containsString("sections"));
         }
     }
 
@@ -84,7 +84,7 @@ public class TestDataContainerTest {
             new TestDataContainer("book", sections);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("読み込み単位のリスト"));
+            assertThat(e.getMessage(), containsString("sections"));
         }
     }
 
@@ -94,7 +94,7 @@ public class TestDataContainerTest {
             new TestDataSection("sheet1", null);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データブロックのリスト"));
+            assertThat(e.getMessage(), containsString("blocks"));
         }
     }
 
@@ -107,7 +107,7 @@ public class TestDataContainerTest {
             new TestDataSection("sheet1", blocks);
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
-            assertThat(e.getMessage(), containsString("データブロックのリスト"));
+            assertThat(e.getMessage(), containsString("blocks"));
         }
     }
 
@@ -133,7 +133,7 @@ public class TestDataContainerTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("読み込み単位の名前"));
+            assertThat(e.getMessage(), containsString("A section without a name"));
         }
     }
 }

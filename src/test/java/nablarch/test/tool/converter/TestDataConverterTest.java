@@ -650,6 +650,8 @@ public class TestDataConverterTest {
         assertThat("警告の件数", warnings.size(), is(1));
         assertThat(warnings.get(0), containsString("[BookA]"));
         assertThat(warnings.get(0), containsString("[case2.yaml]"));
+        assertThat(warnings.get(0), containsString("contains files that this conversion did not write. If they belong"));
+        assertThat(warnings.get(0), containsString("delete them (if you leave them, converting back to the Excel format restores them as sheets): ["));
         assertThat("残った YAML は消さない", Files.exists(out.resolve("BookA/case2.yaml")), is(true));
     }
 

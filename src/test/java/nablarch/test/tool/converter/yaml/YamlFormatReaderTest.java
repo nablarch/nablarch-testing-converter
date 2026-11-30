@@ -220,7 +220,7 @@ public class YamlFormatReaderTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("フィールド長を持たないフィールド定義は保持できません"));
+                    containsString("A field definition without a field length cannot be held"));
         }
     }
 
@@ -392,7 +392,7 @@ public class YamlFormatReaderTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             assertThat(e.getMessage(),
-                    containsString("本文レコードを 1 件も持たない電文ブロックは作れません"));
+                    containsString("A message block without body records cannot be created"));
         }
     }
 
@@ -605,7 +605,7 @@ public class YamlFormatReaderTest {
             new YamlFormatReader(accessor).read(DIR, RESOURCE);
             fail("should throw");
         } catch (IllegalStateException e) {
-            assertTrue(e.getMessage().contains("器と原文エントリが不整合"));
+            assertTrue(e.getMessage().contains("The number of parsed entries does not match the number of source entries"));
         }
     }
 
@@ -639,7 +639,7 @@ public class YamlFormatReaderTest {
             new YamlFormatReader(accessor).read(DIR, RESOURCE);
             fail("should throw");
         } catch (IllegalStateException e) {
-            assertTrue(e.getMessage().contains("器の断片構造と原文レコードが不整合"));
+            assertTrue(e.getMessage().contains("The fragment structure of the parsed data does not match the source records"));
         }
     }
 

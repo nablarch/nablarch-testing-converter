@@ -36,7 +36,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("グループ ID"));
+            assertThat(e.getMessage(), containsString("group ID"));
         }
     }
 
@@ -48,7 +48,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("グループ ID"));
+            assertThat(e.getMessage(), containsString("group ID"));
         }
     }
 
@@ -60,7 +60,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("グループ ID"));
+            assertThat(e.getMessage(), containsString("group ID"));
         }
     }
 
@@ -73,7 +73,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("グループ ID"));
+            assertThat(e.getMessage(), containsString("group ID"));
         }
     }
 
@@ -104,7 +104,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("データ種別"));
+            assertThat(e.getMessage(), containsString("data type"));
         }
     }
 
@@ -120,7 +120,7 @@ public class TestDataBlockTest {
             fail("IllegalArgumentException が送出されるべき");
         } catch (IllegalArgumentException e) {
             // Then
-            assertThat(e.getMessage(), containsString("識別子"));
+            assertThat(e.getMessage(), containsString("identifier"));
         }
     }
 

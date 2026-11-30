@@ -669,7 +669,7 @@ public class XlsFormatReaderInvalidInputTest {
         assertThat(reading.warnings.get(0), containsString("\"s\""));
         assertThat(reading.warnings.get(0), containsString("dupMap"));
         assertThat(reading.warnings.get(0), containsString("COL_A"));
-        assertThat(reading.warnings.get(0), containsString("3 列目"));
+        assertThat(reading.warnings.get(0), containsString("column 3"));
     }
 
     /**
@@ -702,7 +702,7 @@ public class XlsFormatReaderInvalidInputTest {
         assertThat(reading.warnings.get(0), containsString("dupTable"));
         assertThat(reading.warnings.get(0), containsString("MY_TABLE"));
         assertThat(reading.warnings.get(0), containsString("COL_X"));
-        assertThat(reading.warnings.get(0), containsString("3 列目"));
+        assertThat(reading.warnings.get(0), containsString("column 3"));
     }
 
     // ------------------------------------------------------------------ MESSAGE 本文の 2 つ目のレコードレイアウト
