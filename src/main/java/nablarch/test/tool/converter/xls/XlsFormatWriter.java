@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
 
 import nablarch.test.tool.converter.TestDataFormatWriter;
 import nablarch.test.tool.converter.model.ColumnRowDataBlock;
@@ -48,6 +49,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
  * @author kiyobot
  */
 public final class XlsFormatWriter implements TestDataFormatWriter {
+
+    /** ロガー */
+    private static final Logger LOGGER = Logger.getLogger(XlsFormatWriter.class.getName());
 
     /** 出力拡張子。 */
     private static final String EXTENSION = ".xlsx";
@@ -291,7 +295,41 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
         // 本体の電文のパーサは、記法を解釈した後のセルがすべて空の行を読み飛ばす。値がすべて空（空文字や null の
         // 記法を含む）のデータ行は、解釈すると空になるので、列 0 の no で残す。
         appendRecords(l, block.getRecords(), true, true, block.getIdentifier());
+        warnCarriageReturn(block);
         return l;
+    }
+
+    /**
+     * 送信同期メッセージの本文の値に CR があれば警告する。
+     *
+     * <p>
+     * CR は Excel 記法の {@code \r}（2 文字）で書く。本体は、送信同期メッセージを、プロジェクトが
+     * {@code messagingTestDataParser} の名前で登録したパーサで読む。解説書の設定例では、このパーサは
+     * {@code LineSeparatorInterpreter} を含まず、この 2 文字を CR に戻さず、2 文字のまま読む。このため値が YAML の値と変わるが、変換は止めない。
+     * 1 ブロックにつき 1 件だけ警告する。
+     * </p>
+     *
+     * @param block メッセージブロック
+     */
+    private static void warnCarriageReturn(MessageDataBlock block) {
+        if (!XlsDataTypeUtil.isSendSyncType(block.getDataType())) {
+            return;
+        }
+        for (RecordLayout record : block.getRecords()) {
+            for (List<String> row : record.getRows()) {
+                for (String value : row) {
+                    if (value != null && value.contains("\r")) {
+                        LOGGER.warning(block.getDataType().getName() + " \"" + block.getIdentifier()
+                                + "\" has a value that contains a carriage return (CR)."
+                                + " It is written to the Excel file as \\r, but with the messagingTestDataParser configuration"
+                                + " shown in the documentation (no LineSeparatorInterpreter), the testing framework"
+                                + " does not interpret \\r in this data type and reads it as a backslash followed"
+                                + " by 'r', so the value differs from the YAML. Conversion continues.");
+                        return;
+                    }
+                }
+            }
+        }
     }
 
     /**

@@ -54,6 +54,9 @@ public class XlsFormatReader implements TestDataFormatReader {
     /** ロガー */
     private static final Logger LOGGER = Logger.getLogger(XlsFormatReader.class.getName());
 
+    /** CR の Excel 記法 {@code \r}（バックスラッシュと {@code r} の 2 文字） */
+    private static final String BACKSLASH_R = "\\r";
+
     /** 本体再利用のためのアクセサ */
     private final XlsParserAccessor accessor;
 
@@ -290,6 +293,7 @@ public class XlsFormatReader implements TestDataFormatReader {
             FileView view = DataFileAccessor.read(body);
             List<List<String>> bodyLines =
                     accessor.readBlockBodyLines(basePath, resourceName, groupId, identifier, type);
+            warnEscapedCarriageReturn(resourceName, type, identifier, bodyLines);
             int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
             result.add(new MessageDataBlock(type, groupId, identifier,
                     directivesOf(view, bodyLines, firstNameRow),
@@ -297,6 +301,40 @@ public class XlsFormatReader implements TestDataFormatReader {
                     toRecordLayouts(view, bodyLines, true, firstNameRow)));
         }
         return result;
+    }
+
+    /**
+     * 送信同期メッセージの本文のセルに、改行（CR）の記法 {@code \r}（バックスラッシュと {@code r} の 2 文字）が
+     * あれば警告する。
+     *
+     * <p>
+     * 本体は、送信同期メッセージを、プロジェクトが {@code messagingTestDataParser} の名前で登録したパーサで読む。
+     * 解説書の設定例では、このパーサは {@code LineSeparatorInterpreter} を含まず、セルの {@code \r} を解釈せず、
+     * 2 文字のまま読む（既定のパーサは解釈する。登録したインタープリタ列によって変わる）。
+     * 一方、変換ツールは他のデータタイプと同様に解釈し、この 2 文字を CR 1 文字として YAML に出力する。
+     * このため値が本体の読む値と変わるが、変換は止めない。1 ブロックにつき 1 件だけ警告する。
+     * </p>
+     *
+     * @param resourceName リソース名
+     * @param type         データタイプ（送信同期メッセージ）
+     * @param identifier   識別子（リクエスト ID）
+     * @param bodyLines    ブロックの生のボディ行
+     */
+    private static void warnEscapedCarriageReturn(String resourceName, DataType type, String identifier,
+                                                  List<List<String>> bodyLines) {
+        for (List<String> line : bodyLines) {
+            for (String cell : line) {
+                if (cell != null && cell.contains(BACKSLASH_R)) {
+                    LOGGER.warning("[" + bookName(resourceName) + "] sheet \"" + sheetName(resourceName)
+                            + "\": a cell of " + type.getName() + " \"" + identifier + "\" contains \\r."
+                            + " With the messagingTestDataParser configuration shown in the documentation (no LineSeparatorInterpreter),"
+                            + " the testing framework does not interpret \\r in this data type and reads it as"
+                            + " a backslash followed by 'r', but the converted YAML holds it as a carriage return (CR),"
+                            + " so the value differs from what the testing framework reads. Conversion continues.");
+                    return;
+                }
+            }
+        }
     }
 
     /**
@@ -316,6 +354,7 @@ public class XlsFormatReader implements TestDataFormatReader {
         FileView view = DataFileAccessor.read(body);
         List<List<String>> bodyLines =
                 accessor.readBlockBodyLines(basePath, resourceName, header.getGroupId(), identifier, type);
+        warnEscapedCarriageReturn(resourceName, type, identifier, bodyLines);
         int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
         return new MessageDataBlock(type, "", identifier,
                 directivesOf(view, bodyLines, firstNameRow),
