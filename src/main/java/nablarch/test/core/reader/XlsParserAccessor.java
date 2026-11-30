@@ -127,8 +127,16 @@ public class XlsParserAccessor {
         if (bodyLines.isEmpty()) {
             return Collections.emptyList();
         }
-        HeaderLine header = new HeaderLine(bodyLines.get(0));
-        return Arrays.asList(header.getEffectiveColumnNames());
+        // 本体は引用符で囲んだカラム名も囲みを外して読むため、カラム名は本体と同じく解釈してから取り出す。
+        HeaderLine header = new HeaderLine(interpretLine(bodyLines.get(0)));
+        // null 記法（null）のカラム名は、解釈すると Java の null になる。本体はデータ行があると、この
+        // カラム名で読めず例外になる。データ行が無いときは、本体は空として読めるため、変換も止めず、
+        // 文字列 "null" のカラム名として扱う（解釈する前と同じ）。
+        List<String> names = new ArrayList<>();
+        for (String name : header.getEffectiveColumnNames()) {
+            names.add(name == null ? "null" : name);
+        }
+        return names;
     }
 
     /**
@@ -276,10 +284,35 @@ public class XlsParserAccessor {
      * @return 本体が読む値（{@code value} が {@code null} なら {@code null}）
      */
     public String interpretCell(String value) {
+        return interpret(value);
+    }
+
+    /**
+     * セルの値に、本体のパーサと同じインタープリタ列を掛ける（インスタンスに依らない、クラス内部用）。
+     *
+     * @param value セルの値（{@code null} 可）
+     * @return 本体が読む値（{@code value} が {@code null} なら {@code null}）
+     */
+    private static String interpret(String value) {
         if (value == null) {
             return null;
         }
         return new InterpretationContext(value, INTERPRETERS).invokeNext();
+    }
+
+    /**
+     * 生の 1 行の各セルに、本体のパーサと同じインタープリタ列を掛け、行末の空セルを取り除く。
+     * 本体は、解釈してから行末の空セルを取り除くため、その順に合わせる。
+     *
+     * @param line 生のボディ行の 1 行
+     * @return 本体が読む値の行（新しいリスト）
+     */
+    public List<String> interpretLine(List<String> line) {
+        List<String> interpreted = new ArrayList<>(line.size());
+        for (String cell : line) {
+            interpreted.add(interpret(cell));
+        }
+        return NablarchTestUtils.trimTailCopy(interpreted);
     }
 
     /**
@@ -457,7 +490,8 @@ public class XlsParserAccessor {
         void parse(String id) {
             List<String> line;
             while ((line = readLine()) != null) {
-                String first = line.get(0);
+                // 本体は引用符で囲んだマーカー行（セル全体を囲んだもの）も、囲みを外してマーカーとして読む。
+                String first = interpret(line.get(0));
                 DataType type = getDataType(first);
                 if (type == DataType.DEFAULT) {
                     continue;
@@ -470,7 +504,8 @@ public class XlsParserAccessor {
                 if (groupIdWithEquals == null && groupIdContainsEquals(type, first)) {
                     groupIdWithEquals = first;
                 }
-                String identifier = getTypeValue(line);
+                // 識別子も、解釈後の先頭セルから取り出す。
+                String identifier = getTypeValue(Collections.singletonList(first));
                 headers.add(new BlockHeader(type, groupId, identifier));
             }
         }
@@ -532,6 +567,9 @@ public class XlsParserAccessor {
         /** 行末の空セルを取り除くか */
         private final boolean trimTail;
 
+        /** 先頭セルを解釈してからマーカー行かを判定するか（行をすでに解釈して読む場合は偽） */
+        private final boolean interpretFirstCell;
+
         /**
          * コンストラクタ。
          *
@@ -549,13 +587,15 @@ public class XlsParserAccessor {
             this.targetGroupId = targetGroupId;
             this.targetIdentifier = normalizeIdentifier(targetType, targetIdentifier);
             this.trimTail = trimTail;
+            this.interpretFirstCell = interpreters.isEmpty();
         }
 
         @Override
         void parse(String id) {
             List<String> line;
             while ((line = readLine()) != null) {
-                String first = line.get(0);
+                // 行を解釈せずに読む（インタープリタが空の）ときだけ、先頭セルを解釈する。
+                String first = interpretFirstCell ? interpret(line.get(0)) : line.get(0);
                 DataType type = getDataType(first);
                 if (type != DataType.DEFAULT) {
                     String groupId = markerGroupId(type, first);
@@ -564,7 +604,8 @@ public class XlsParserAccessor {
                         if (collecting && targetType == DataType.LIST_MAP) {
                             finished = true;
                         }
-                        String identifier = normalizeIdentifier(targetType, getTypeValue(line));
+                        // 識別子も、解釈後の先頭セルから取り出す。
+                        String identifier = normalizeIdentifier(targetType, getTypeValue(Collections.singletonList(first)));
                         collecting = !finished
                                 && type == targetType
                                 && (targetType == DataType.LIST_MAP || groupId.equals(targetGroupId))

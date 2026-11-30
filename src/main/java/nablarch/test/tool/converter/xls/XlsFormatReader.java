@@ -341,7 +341,7 @@ public class XlsFormatReader implements TestDataFormatReader {
         for (FragmentView fragment : fragments) {
             List<String> names = fragment.getNames();
             idx = verifyNameRow(bodyLines, idx, names);
-            String recordType = emptyToNull(bodyLines.get(idx).get(0));
+            String recordType = emptyToNull(accessor.interpretCell(bodyLines.get(idx).get(0)));
             idx++;
             idx = readFieldDefs(bodyLines, idx, names, fixed, records, recordType, fragment);
         }
@@ -408,11 +408,12 @@ public class XlsFormatReader implements TestDataFormatReader {
         if (!line.isEmpty() && settingRowNames.contains(accessor.interpretCell(line.get(0)))) {
             return false;
         }
-        return tail(line).equals(names);
+        return interpretedTail(line).equals(names);
     }
 
     /**
      * 器（断片構造）の名前行が生行の {@code idx} 位置に一致することを検証し、{@code idx} をそのまま返す。
+     * 生行のフィールド名は、本体と同じく解釈してから（引用符で囲んだ名前は囲みを外して）比べる。
      *
      * @param bodyLines 生のボディ行
      * @param idx       検証する位置
@@ -421,9 +422,10 @@ public class XlsFormatReader implements TestDataFormatReader {
      * @throws IllegalStateException 名前行が生行に見つからない場合
      */
     private int verifyNameRow(List<List<String>> bodyLines, int idx, List<String> names) {
-        if (idx >= bodyLines.size() || !tail(bodyLines.get(idx)).equals(names)) {
+        if (idx >= bodyLines.size() || !interpretedTail(bodyLines.get(idx)).equals(names)) {
             throw new IllegalStateException(
-                    "器の断片構造と生行が不整合です。名前行 names=" + names + " が生行に見つかりません。");
+                    "field name row " + names + " was not found in the block:"
+                            + " the cells of the sheet differ from the field names read by the testing framework.");
         }
         return idx;
     }
@@ -573,6 +575,16 @@ public class XlsFormatReader implements TestDataFormatReader {
      */
     private static List<String> tail(List<String> list) {
         return list.isEmpty() ? list : list.subList(1, list.size());
+    }
+
+    /**
+     * 生行の各セルに本体と同じインタープリタを掛け、行末の空セルを取り除いたうえで、先頭要素を除いて返す。
+     *
+     * @param line 生行
+     * @return 先頭要素を除いた、解釈後のリスト
+     */
+    private List<String> interpretedTail(List<String> line) {
+        return tail(accessor.interpretLine(line));
     }
 
     /**

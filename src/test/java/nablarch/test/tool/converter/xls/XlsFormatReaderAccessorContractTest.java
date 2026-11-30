@@ -197,7 +197,7 @@ public class XlsFormatReaderAccessorContractTest {
             new XlsFormatReader(accessor).read(DIR, resource);
             fail("should throw IllegalStateException");
         } catch (IllegalStateException e) {
-            assertThat(e.getMessage(), containsString("名前行"));
+            assertThat(e.getMessage(), containsString("field name row"));
             assertThat(e.getMessage(), containsString("ZF"));
         }
     }
@@ -376,7 +376,7 @@ public class XlsFormatReaderAccessorContractTest {
             new XlsFormatReader(accessor).read(DIR, resource);
             fail("should throw IllegalStateException");
         } catch (IllegalStateException e) {
-            assertThat(e.getMessage(), containsString("名前行"));
+            assertThat(e.getMessage(), containsString("field name row"));
             assertThat(e.getMessage(), containsString("ZS"));
         }
     }
