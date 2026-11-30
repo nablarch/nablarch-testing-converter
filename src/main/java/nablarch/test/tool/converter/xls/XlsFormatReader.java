@@ -3,7 +3,6 @@ package nablarch.test.tool.converter.xls;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,6 +30,7 @@ import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
+import nablarch.test.tool.converter.reader.DuplicateColumnNames;
 import nablarch.test.tool.converter.reader.FileView;
 import nablarch.test.tool.converter.reader.FragmentView;
 
@@ -764,34 +764,19 @@ public class XlsFormatReader implements TestDataFormatReader {
     }
 
     /**
-     * カラム名リストから重複を除去し（後勝ち）、重複があれば WARN ログを出力する。
+     * カラム名のリストから重複を除き（後ろのカラムを採用する）、重複があれば警告する。
      *
      * @param columnNames  元のカラム名リスト（重複を含む可能性あり）
      * @param resourceName リソース名（{@code "ブック名/シート名"} 形式）
      * @param blockId      ブロック識別子（テーブル名・LIST_MAP 識別子等）
-     * @return 重複を除去したカラム名リスト（後勝ち・元の順序を保持）
+     * @return 重複を除いたカラム名リスト（元の順序を保つ）
      */
     private static List<String> deduplicateColumnNames(List<String> columnNames, String resourceName, String blockId) {
-        Map<String, Integer> lastIndex = new HashMap<>();
-        for (int i = 0; i < columnNames.size(); i++) {
-            lastIndex.put(columnNames.get(i), i);
-        }
-        Set<String> warned = new HashSet<>();
-        List<String> result = new ArrayList<>(lastIndex.size());
-        for (int i = 0; i < columnNames.size(); i++) {
-            String name = columnNames.get(i);
-            if (lastIndex.get(name) != i) {
-                if (warned.add(name)) {
-                    LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
-                            + "\" のブロック \"" + blockId
-                            + "\" に重複カラム名 \"" + name + "\" があります。"
-                            + (lastIndex.get(name) + 1) + " 列目の値を採用します。");
-                }
-            } else {
-                result.add(name);
-            }
-        }
-        return result;
+        return DuplicateColumnNames.remove(columnNames, (name, adoptedColumn) ->
+                LOGGER.warning("[" + bookName(resourceName) + "] シート \"" + sheetName(resourceName)
+                        + "\" のブロック \"" + blockId
+                        + "\" に重複カラム名 \"" + name + "\" があります。"
+                        + adoptedColumn + " 列目の値を採用します。"));
     }
 
     /**

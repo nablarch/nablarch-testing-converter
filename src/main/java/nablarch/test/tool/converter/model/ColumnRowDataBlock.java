@@ -24,10 +24,10 @@ import java.util.List;
  * </p>
  *
  * <p>
- * {@code columnNames} の重複は拒否しない。本体 {@code TableData} がカラム名を大文字化するため、
- * {@code id} と {@code ID} を書いた仕様適合の YAML から重複したカラム名が実際に作られ、
- * 拒否すると変換できなくなるためである。
- * この挙動は converter の外（nablarch-testing）に帰属する。
+ * {@code columnNames} の重複は、このクラスでは拒否しない。本体 {@code TableData} がカラム名を大文字化するため、
+ * {@code id} と {@code ID} を書いた YAML からは、重複したカラム名が作られる。
+ * 中間モデルを作る Reader（Excel 形式・YAML 形式のどちらも）が、重複を除いてから渡す
+ * （{@link nablarch.test.tool.converter.reader.DuplicateColumnNames}）。
  * </p>
  *
  * <p>getter が返すコレクションは防御的コピーせず保持参照を返すため、呼び出し側は読み取り専用として扱うこと。</p>

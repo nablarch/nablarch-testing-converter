@@ -1,5 +1,6 @@
 package nablarch.test.tool.converter.yaml;
 
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -9,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Logger;
 
 import nablarch.test.core.db.TableData;
 import nablarch.test.core.file.DataFile;
@@ -29,6 +31,7 @@ import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
+import nablarch.test.tool.converter.reader.DuplicateColumnNames;
 import nablarch.test.tool.converter.reader.FileView;
 import nablarch.test.tool.converter.reader.FragmentView;
 
@@ -44,6 +47,9 @@ import nablarch.test.tool.converter.reader.FragmentView;
  * @author kiyobot
  */
 public class YamlFormatReader implements TestDataFormatReader {
+
+    /** ロガー */
+    private static final Logger LOGGER = Logger.getLogger(YamlFormatReader.class.getName());
 
     /** {@code nablarch-testing-yaml} を再利用するためのアクセサ */
     private final YamlBuilderAccessor accessor;
@@ -88,7 +94,7 @@ public class YamlFormatReader implements TestDataFormatReader {
         Map<String, Object> yaml = accessor.loadRawMap(basePath, resourceName);
         List<TestDataBlock> blocks = new ArrayList<>();
         for (String key : yaml.keySet()) {
-            addBlocksForSection(basePath, yaml, key, blocks);
+            addBlocksForSection(basePath, resourceName, yaml, key, blocks);
         }
         TestDataSection section = new TestDataSection(resourceName, blocks);
         return new TestDataContainer(resourceName, Collections.singletonList(section));
@@ -98,18 +104,19 @@ public class YamlFormatReader implements TestDataFormatReader {
      * 1 セクションキーに対応するブロック群を {@code blocks} へ追加する。未知キーは何もしない。
      *
      * @param basePath     ディレクトリ
+     * @param resourceName リソース名（YAML ファイルの拡張子を除く名前）
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー
      * @param blocks       追加先
      */
-    private void addBlocksForSection(String basePath, Map<String, Object> yaml,
+    private void addBlocksForSection(String basePath, String resourceName, Map<String, Object> yaml,
                                      String sectionKey, List<TestDataBlock> blocks) {
         if (YamlSection.KEY_SETUP_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, yaml, sectionKey, DataType.SETUP_TABLE_DATA, blocks);
+            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.SETUP_TABLE_DATA, blocks);
         } else if (YamlSection.KEY_EXPECTED_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, yaml, sectionKey, DataType.EXPECTED_TABLE_DATA, blocks);
+            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.EXPECTED_TABLE_DATA, blocks);
         } else if (YamlSection.KEY_EXPECTED_COMPLETE_TABLES.equals(sectionKey)) {
-            addTableBlocks(basePath, yaml, sectionKey, DataType.EXPECTED_COMPLETED, blocks);
+            addTableBlocks(basePath, resourceName, yaml, sectionKey, DataType.EXPECTED_COMPLETED, blocks);
         } else if (YamlSection.KEY_LIST_MAPS.equals(sectionKey)) {
             addListMapBlocks(basePath, yaml, blocks);
         } else if (YamlSection.KEY_SETUP_FILES.equals(sectionKey)) {
@@ -142,12 +149,13 @@ public class YamlFormatReader implements TestDataFormatReader {
      * そのまま用いる。
      *
      * @param basePath     ディレクトリ
+     * @param resourceName リソース名（YAML ファイルの拡張子を除く名前）
      * @param yaml         トップレベル Map
      * @param sectionKey   セクションキー
      * @param type         データタイプ（テーブル系）
      * @param blocks       追加先
      */
-    private void addTableBlocks(String basePath, Map<String, Object> yaml,
+    private void addTableBlocks(String basePath, String resourceName, Map<String, Object> yaml,
                                String sectionKey, DataType type, List<TestDataBlock> blocks) {
         for (String groupId : groupIdsInOrder(yaml, sectionKey)) {
             List<TableData> tables = accessor.readTables(yaml, basePath, groupId, type);
@@ -165,17 +173,24 @@ public class YamlFormatReader implements TestDataFormatReader {
                         continue;
                     }
                 }
+                // 本体はカラム名を大文字にするため、大文字・小文字だけが違うキー（id と ID）は同じカラムになる。
+                // 本体と同じく後ろのカラムを採用し、前のカラムを除く（重複したまま出力すると、読めない YAML になる）。
+                List<String> columnNames = DuplicateColumnNames.remove(Arrays.asList(columns),
+                        (name, adoptedColumn) -> LOGGER.warning("duplicate column name \"" + name + "\" in table \""
+                                + table.getTableName() + "\": the testing framework converts column names to upper case,"
+                                + " so keys that differ only in letter case are the same column."
+                                + " Using the value of the last key. file=[" + Paths.get(basePath, resourceName + ".yaml")
+                                + "] section=[" + sectionKey + "] groupId=[" + groupId + "]"));
                 List<List<String>> rows = new ArrayList<>(table.size());
                 for (int r = 0; r < table.size(); r++) {
-                    List<String> row = new ArrayList<>(columns.length);
-                    for (String column : columns) {
+                    List<String> row = new ArrayList<>(columnNames.size());
+                    for (String column : columnNames) {
                         Object value = table.getValue(r, column);
                         row.add(value == null ? null : value.toString());
                     }
                     rows.add(row);
                 }
-                blocks.add(new TableDataBlock(type, groupId, table.getTableName(),
-                        Arrays.asList(columns), rows));
+                blocks.add(new TableDataBlock(type, groupId, table.getTableName(), columnNames, rows));
             }
         }
     }

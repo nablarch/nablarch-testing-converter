@@ -99,9 +99,11 @@ import org.snakeyaml.engine.v2.exceptions.YamlEngineException;
  * （{@link #skipsEmptyObjectRowAndKeepsFollowingRowInTable} ／
  * {@link #skipsEmptyObjectRowAndKeepsFollowingRowInListMap}）は、記法どおりの仕様を書いている。
  * 後続行にしかないカラムが消える・レコード断片の不足要素の空文字補完・{@code id} 重複・
- * カラム名の大文字化による衝突・引用符なしスカラーの空白と {@code #} 以降の脱落は、
+ * 引用符なしスカラーの空白と {@code #} 以降の脱落は、
  * 記法の定めに反しないか原因が本ツールの外にあるため、本ツールでは変えない
  * （理由は各テストに記す）。
+ * カラム名の大文字化による衝突は、本体と同じく後ろのカラムを採用して重複を除き、警告する
+ * （{@link #removesDuplicateColumnWhenTableColumnNamesDifferOnlyByCase}）。
  * </p>
  *
  * @author kiyobot
@@ -453,7 +455,8 @@ public class YamlFormatReaderInvalidInputTest {
      *
      * <p>
      * なお YAML で「大小だけが違うキー」（`id` と `ID`）は YAML としては別キーであるため
-     * この検査には掛からず、器の大文字化で衝突して値が消える（{@link #dropsValueWhenTableColumnNamesDifferOnlyByCase}）。
+     * この検査には掛からず、器の大文字化で同じカラムになる。変換は、後ろのキーの値を採用して重複を除き、
+     * 警告する（{@link #removesDuplicateColumnWhenTableColumnNamesDifferOnlyByCase}）。
      * </p>
      *
      * <p>担保する観点: ローダの分岐の固定（異常系の 5 ケースには属さない）。</p>
@@ -1173,8 +1176,7 @@ public class YamlFormatReaderInvalidInputTest {
     /**
      * Given: テーブル系の {@code rows} に、大小だけが違う 2 つのキー {@code id} と {@code ID} を書いた YAML。
      * When : 実 {@code .yaml} を {@code read}。
-     * Then : <b>例外にも警告にもならず</b>、カラム名は大文字化されて {@code [ID, ID]} と重複し、
-     *        {@code id} に書いた値（{@code "1"} ／ {@code "3"}）は中間モデルのどこにも残らない。
+     * Then : 重複を除いてカラムは {@code ID} の 1 つになり、後ろに書いたキーの値が残る。重複を除いたことを 1 回警告する。
      *
      * <p>
      * <b>この入力はスキーマ上の仕様内である。</b>{@code $defs.table_data.properties.rows.items} は
@@ -1183,23 +1185,18 @@ public class YamlFormatReaderInvalidInputTest {
      * </p>
      *
      * <p>
-     * 原因は nablarch-testing の {@code TableData} が、カラム名（コンストラクタ）と行 Map のキー
-     * （値の格納時）をそれぞれ {@code toUpperCase()} することである。大文字化後に同名となった
-     * 2 カラムは 1 つの Map エントリへ潰れ、後勝ちの値だけが残る。
-     * {@code YamlFormatReader#addTableBlocks} は器が返した列名でそのまま値を引くため、
-     * 同じ値が 2 回並ぶ。
+     * nablarch-testing の {@code TableData} は、カラム名（コンストラクタ）と行 Map のキー（値の格納時）を
+     * それぞれ {@code toUpperCase()} する。大文字化後に同名となった 2 カラムは 1 つの Map エントリへ潰れ、
+     * 後勝ちの値だけが残る。{@code YamlFormatReader#addTableBlocks} は、器が返した列名のうち重複を除いてから
+     * 値を引く。重複したまま渡すと、YAML 形式では同じキーが 2 回並ぶ読めない YAML に、Excel 形式では
+     * 同じカラム名の列が 2 つある Excel になるためである
+     * （Excel 形式の読み込みが、重複カラム名を除いて警告するのと同じ）。
      * </p>
      *
-     * <p>
-     * <b>本テストは、{@code nablarch-testing-yaml} で読んだときと同じ結果になることを固定する
-     * （原因は本ツールの外にある）。</b>記法はテーブル系のカラム名の大小の扱いにいっさい触れていない。
-     * converter に大文字化を止める権限も無いため、本ツールでは変えない。
-     * 手で書いた YAML のこの誤りは、{@code YamlTestDataValidator} の V-COLCASE で見つける。
-     * <b>記法に無い書き方について「あるべき姿」を主張するテストは置かない。</b>
-     * </p>
+     * <p>担保する観点: カラム名の大小衝突（重複を除く・警告する）。</p>
      */
     @Test
-    public void dropsValueWhenTableColumnNamesDifferOnlyByCase() {
+    public void removesDuplicateColumnWhenTableColumnNamesDifferOnlyByCase() {
         // Given / When
         YamlFixture.Reading reading = YamlFixture.readCapturingWarnings(dir(), ""
                 + "setup_tables:\n"
@@ -1211,13 +1208,16 @@ public class YamlFormatReaderInvalidInputTest {
                 + "        ID: \"4\"\n");
 
         // Then
-        assertThat("JUL 経路にも警告が出ない（Excel 側は同じ重複で WARNING を出す）",
-                reading.warnings(), is(Collections.<String>emptyList()));
         TableDataBlock block = YamlFixture.onlyBlock(reading.container(), TableDataBlock.class);
         assertThat("テーブル名も大文字化される", block.getIdentifier(), is("MY_TABLE"));
-        assertThat("大文字化により列名が重複する", block.getColumnNames(), is(Arrays.asList("ID", "ID")));
-        assertThat("後勝ちの値だけが残り、同じ値が 2 回並ぶ", block.getRows(),
-                is(Arrays.asList(Arrays.asList("2", "2"), Arrays.asList("4", "4"))));
+        assertThat("重複を除き、カラムは 1 つになる", block.getColumnNames(), is(Collections.singletonList("ID")));
+        assertThat("後ろに書いたキーの値が残る", block.getRows(),
+                is(Arrays.asList(Collections.singletonList("2"), Collections.singletonList("4"))));
+        assertThat("重複を除いたことを、1 回だけ警告する", reading.warnings().size(), is(1));
+        assertThat(reading.warnings().get(0), containsString("duplicate column name \"ID\" in table \"MY_TABLE\""));
+        assertThat(reading.warnings().get(0), containsString("Using the value of the last key"));
+        assertThat(reading.warnings().get(0), containsString("section=[setup_tables] groupId=[]"));
+        assertThat(reading.warnings().get(0), containsString(".yaml]"));
     }
 
     /**
@@ -1226,7 +1226,7 @@ public class YamlFormatReaderInvalidInputTest {
      * Then : カラム名は<b>原文の大小のまま</b> {@code [id, ID]} で保たれ、両方の値が残る。
      *
      * <p>
-     * テーブル系（{@link #dropsValueWhenTableColumnNamesDifferOnlyByCase}）との<b>非対称</b>を固定する。
+     * テーブル系（{@link #removesDuplicateColumnWhenTableColumnNamesDifferOnlyByCase}）との<b>非対称</b>を固定する。
      * LIST_MAP は {@code TableData} を経由せず、{@code YamlFormatReader#nonMarkerColumns} が
      * {@code YamlSection#resolveColumns} の生キーをそのまま使うため大文字化されない。
      * </p>
