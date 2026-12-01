@@ -53,8 +53,22 @@ public class XlsParserAccessor {
             Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer(),
                                                new LineSeparatorInterpreter()));
 
+    /**
+     * 送信同期メッセージを、パーサが {@code LineSeparatorInterpreter} を持たない設定で読むときのインタープリタ列
+     * （{@link #INTERPRETERS} から {@code LineSeparatorInterpreter} を除いたもの）
+     */
+    private static final List<TestDataInterpreter> SEND_SYNC_INTERPRETERS_WITHOUT_LINE_SEPARATOR =
+            Collections.unmodifiableList(
+                    Arrays.<TestDataInterpreter>asList(new NullInterpreter(), new QuotationTrimmer()));
+
     /** テストデータリーダ */
     private final TestDataReader reader;
+
+    /**
+     * 送信同期メッセージの値に掛けるインタープリタ列。送信同期メッセージのパーサ（{@code messagingTestDataParser}）が
+     * {@code LineSeparatorInterpreter} を持たない設定のときだけ、{@link #INTERPRETERS} と異なる。
+     */
+    private final List<TestDataInterpreter> sendSyncInterpreters;
 
     /** スタブの{@link DbInfo}（DB に接続しないため） */
     private final DbInfo dbInfo = new StubDbInfo();
@@ -68,7 +82,28 @@ public class XlsParserAccessor {
      * @param reader テストデータリーダ
      */
     public XlsParserAccessor(TestDataReader reader) {
+        this(reader, true);
+    }
+
+    /**
+     * コンストラクタ。
+     *
+     * <p>
+     * 本体は、送信同期メッセージを、プロジェクトが {@code messagingTestDataParser} の名前で登録したパーサで読む。
+     * 解説書の設定例のように、このパーサが {@code LineSeparatorInterpreter} を持たない設定では、セルの {@code \r}
+     * （バックスラッシュと {@code r} の 2 文字）は CR に戻されず、2 文字のまま読まれる。この設定は
+     * {@code sendSyncInterpretsLineSeparator = false} で指定され、送信同期メッセージの値だけ、
+     * {@code LineSeparatorInterpreter} を掛けずに読む。ほかのデータタイプと、データ行以外（名前・レコード種別・
+     * {@code LIST_MAP} のキーなど）は、この指定によらず、{@code LineSeparatorInterpreter} を掛けて読む。
+     * </p>
+     *
+     * @param reader                          テストデータリーダ
+     * @param sendSyncInterpretsLineSeparator 送信同期メッセージのパーサが {@code \r} を CR に戻すなら {@code true}
+     */
+    public XlsParserAccessor(TestDataReader reader, boolean sendSyncInterpretsLineSeparator) {
         this.reader = reader;
+        this.sendSyncInterpreters = sendSyncInterpretsLineSeparator
+                ? INTERPRETERS : SEND_SYNC_INTERPRETERS_WITHOUT_LINE_SEPARATOR;
     }
 
     /**
@@ -199,7 +234,7 @@ public class XlsParserAccessor {
      * @return 指定グループに属する本文（固定長ファイル）一覧（記述順。対象が無ければ空）
      */
     public List<FixedLengthFile> readSendSyncMessages(String path, String resource, String groupId, DataType type) {
-        SendSyncBodyCollector collector = new SendSyncBodyCollector(reader, type);
+        SendSyncBodyCollector collector = new SendSyncBodyCollector(reader, sendSyncInterpreters, type);
         // 本体の静的キャッシュを汚染しない
         collector.parse(path, resource, GroupIdNotation.format(groupId), false);
         return collector.getResult();
@@ -218,7 +253,7 @@ public class XlsParserAccessor {
      */
     public FixedLengthFile readSendSyncMessageByIdentifier(String path, String resource, String identifier,
                                                            DataType type) {
-        SendSyncMessageParser parser = new SendSyncMessageParser(reader, INTERPRETERS, type);
+        SendSyncMessageParser parser = new SendSyncMessageParser(reader, sendSyncInterpreters, type);
         parser.parse(path, resource, identifier, false); // 変換器経路: 本体静的キャッシュを汚染しない
         List<FixedLengthFile> bodies = parser.getDelegate().getResult();
         return bodies.isEmpty() ? null : bodies.get(0);
@@ -441,13 +476,14 @@ public class XlsParserAccessor {
         /**
          * コンストラクタ。
          *
-         * @param reader     テストデータリーダ
-         * @param targetType 対象データタイプ（送信系 4 種のいずれか）
+         * @param reader       テストデータリーダ
+         * @param interpreters 値に掛けるインタープリタ列
+         * @param targetType   対象データタイプ（送信系 4 種のいずれか）
          */
-        SendSyncBodyCollector(TestDataReader reader, DataType targetType) {
+        SendSyncBodyCollector(TestDataReader reader, List<TestDataInterpreter> interpreters, DataType targetType) {
             // セルを解釈するのはこのテンプレート側であり、委譲先ではない。
-            super(reader, INTERPRETERS, targetType);
-            delegate = new SendSyncMessageParser(reader, INTERPRETERS, targetType);
+            super(reader, interpreters, targetType);
+            delegate = new SendSyncMessageParser(reader, interpreters, targetType);
         }
 
         @Override

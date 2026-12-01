@@ -65,6 +65,16 @@ public class ConverterMojo extends AbstractMojo {
     private List<String> fwHeaderFields;
 
     /**
+     * 送信同期メッセージを読むパーサ（{@code messagingTestDataParser}）に {@code LineSeparatorInterpreter} を
+     * 設定しているか。設定していない（解説書の設定例）なら {@code false} を指定する。
+     * {@code false} のとき、送信同期メッセージの {@code \r}（バックスラッシュと {@code r} の 2 文字）は CR に直さず、
+     * CR は {@code \r} に直さずに変換する。省略時は {@code true} と同じに変換し、値に {@code \r}（Excel→YAML）や CR（YAML→Excel）があれば
+     * 警告する。プロジェクトの設定を読まないため、設定に合わせて指定する。
+     */
+    @Parameter
+    private Boolean sendSyncInterpretsLineSeparator;
+
+    /**
      * 変換を実行する。
      *
      * @throws MojoExecutionException 形式識別子が未知の場合、{@code <xlsOutput>}・{@code <fwHeaderFields>} の設定が不正な場合、
@@ -91,6 +101,8 @@ public class ConverterMojo extends AbstractMojo {
         builder.includes(includes)
                .excludes(excludes)
                .excludeSheets(excludeSheets);
+
+        builder.sendSyncInterpretsLineSeparator(sendSyncInterpretsLineSeparator);
 
         try {
             builder.fwHeaderFields(fwHeaderFields);

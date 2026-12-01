@@ -51,6 +51,12 @@ public final class ConversionRequest {
     private final List<String> fwHeaderFields;
 
     /**
+     * 送信同期メッセージのパーサ（{@code messagingTestDataParser}）が {@code \r} を CR に戻すか。
+     * {@code null} は指定なし。
+     */
+    private final Boolean sendSyncInterpretsLineSeparator;
+
+    /**
      * {@link Builder} から生成する。
      *
      * @param builder 設定済みビルダ
@@ -66,6 +72,7 @@ public final class ConversionRequest {
         this.excludeSheets = Collections.unmodifiableList(new ArrayList<>(builder.excludeSheets));
         this.excelFormatConfig = builder.excelFormatConfig != null ? builder.excelFormatConfig : ExcelFormatConfig.defaults();
         this.fwHeaderFields = Collections.unmodifiableList(new ArrayList<>(builder.fwHeaderFields));
+        this.sendSyncInterpretsLineSeparator = builder.sendSyncInterpretsLineSeparator;
     }
 
     /** @return 変換元形式 */
@@ -119,6 +126,22 @@ public final class ConversionRequest {
     }
 
     /**
+     * 送信同期メッセージのパーサ（{@code messagingTestDataParser}）が、セルの {@code \r}（バックスラッシュと
+     * {@code r} の 2 文字）を CR に戻すかの指定を返す。
+     *
+     * <p>
+     * {@code true}＝戻す、{@code false}＝戻さない（{@code LineSeparatorInterpreter} を設定していない）、
+     * {@code null}＝指定なし。指定なしは {@code true} と同じに変換するが、値に {@code \r}（Excel→YAML）や CR（YAML→Excel）があれば
+     * 値が変わりうることを警告する。
+     * </p>
+     *
+     * @return 指定（{@code null} は指定なし）
+     */
+    public Boolean getSendSyncInterpretsLineSeparator() {
+        return sendSyncInterpretsLineSeparator;
+    }
+
+    /**
      * {@link ConversionRequest} のビルダ。
      *
      * <p>{@code sourceFormat}／{@code targetFormat}／{@code inputPath}／{@code outputPath} は必須。</p>
@@ -154,6 +177,29 @@ public final class ConversionRequest {
 
         /** FW 制御ヘッダの項目名 */
         private final List<String> fwHeaderFields = new ArrayList<>();
+
+        /** 送信同期メッセージのパーサが {@code \r} を CR に戻すか（未設定なら {@code null}） */
+        private Boolean sendSyncInterpretsLineSeparator;
+
+        /**
+         * 送信同期メッセージのパーサが {@code \r} を CR に戻すかを設定する。
+         *
+         * <p>
+         * プロジェクトの {@code messagingTestDataParser} に {@code LineSeparatorInterpreter} を設定しているなら
+         * {@code true}、設定していない（解説書の設定例）なら {@code false} を指定する。{@code false} のとき、
+         * 送信同期メッセージの {@code \r}（2 文字）は CR に直さず、CR は {@code \r} に直さずに変換する
+         * （どちらの変換方向でも、Excel 形式のテストと YAML 形式のテストが同じ値を読む）。
+         * 変換ツールはプロジェクトの設定を読まないため、利用者がこの指定を設定に合わせる。
+         * {@code null}（未指定）は {@code true} と同じに変換し、値に {@code \r}（Excel→YAML）や CR（YAML→Excel）があれば警告する。
+         * </p>
+         *
+         * @param value 指定（{@code null} 可）
+         * @return 自身
+         */
+        public Builder sendSyncInterpretsLineSeparator(Boolean value) {
+            this.sendSyncInterpretsLineSeparator = value;
+            return this;
+        }
 
         /**
          * 変換元形式を設定する。

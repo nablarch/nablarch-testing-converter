@@ -30,8 +30,9 @@ interface FormatHandler {
     /**
      * 1 つの読込対象を読み込み、複数リソースを 1 コンテナへ集約する。
      *
-     * @param source        読込対象（{@link #findSources} の 1 要素）
-     * @param excludeSheets 変換対象外とするシート名（Excel 形式だけが使う。YAML 形式は無視する）
+     * @param source  読込対象（{@link #findSources} の 1 要素）
+     * @param request 変換リクエスト（Excel 形式は、変換対象外のシート名と、送信同期メッセージの {@code \r} の扱いを使う。
+     *                YAML 形式は使わない）
      * @return 集約済みコンテナ
      * @throws ConverterException           Excel 形式のブックを開けない場合
      * @throws java.io.UncheckedIOException YAML 形式でディレクトリの中身を一覧できない場合
@@ -40,7 +41,7 @@ interface FormatHandler {
      * @throws nablarch.test.core.reader.yaml.YamlSchemaValidationException YAML 形式でスキーマに違反する場合
      * @throws IllegalArgumentException     読んだ内容を中間モデルが受け付けない場合
      */
-    TestDataContainer read(Path source, List<String> excludeSheets);
+    TestDataContainer read(Path source, ConversionRequest request);
 
     /**
      * 本形式を変換先とする Writer を生成する。

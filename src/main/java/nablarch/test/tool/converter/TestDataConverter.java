@@ -88,7 +88,7 @@ public final class TestDataConverter {
         int converted = 0;
         for (Path src : source.findSources(request)) {
             TestDataContainer container = FwHeaderFieldsSetting.whileReading(request.getFwHeaderFields(),
-                    () -> source.read(src, request.getExcludeSheets()));
+                    () -> source.read(src, request));
             Path outputBase = target.resolveOutputBase(request, src);
             List<Path> outputs = target.outputPaths(container, outputBase);
             checkNotInput(source.inputPaths(src), outputs);

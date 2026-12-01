@@ -47,6 +47,9 @@ public class XlsSendSyncLineSeparatorTest {
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
 
+    /** {@code sendSyncInterpretsLineSeparator} の指定（{@code null} は指定なし） */
+    private Boolean setting;
+
     /** 出力された警告 */
     private final List<String> warnings = new ArrayList<>();
 
@@ -100,6 +103,36 @@ public class XlsSendSyncLineSeparatorTest {
         assertThat(warnings.get(0), containsString("RESPONSE_BODY_MESSAGES \"A\""));
         assertThat(warnings.get(0), containsString("\\r"));
         assertThat(yaml, containsString("\"a\\rb\""));
+    }
+
+    /**
+     * Given: セルに {@code \r} を含む応答電文。{@code sendSyncInterpretsLineSeparator} を指定する（{@code true}・{@code false}）。
+     * When : Excel→YAML に変換する。
+     * Then : 値の扱いを指定したので、警告しない。
+     */
+    @Test
+    public void excelToYaml_specified_noWarning() throws Exception {
+        for (Boolean value : new Boolean[] {Boolean.TRUE, Boolean.FALSE}) {
+            setting = value;
+            excelToYaml("RESPONSE_BODY_MESSAGES[g1]=A", "a\\rb");
+            excelToYaml("EXPECTED_REQUEST_BODY_MESSAGES=A", "a\\rb");
+            assertThat("setting=" + value, warnings.size(), is(0));
+        }
+    }
+
+    /**
+     * Given: 値に CR を含む応答電文の YAML。{@code sendSyncInterpretsLineSeparator} を指定する（{@code true}・{@code false}）。
+     * When : YAML→Excel に変換する。
+     * Then : 値の扱いを指定したので、警告しない。
+     */
+    @Test
+    public void yamlToExcel_specified_noWarning() throws Exception {
+        for (Boolean value : new Boolean[] {Boolean.TRUE, Boolean.FALSE}) {
+            setting = value;
+            yamlToExcelCell("response_body_messages", "a\\rb", "\"g1\"");
+            yamlToExcelCell("expected_request_body_messages", "a\\rb", null);
+            assertThat("setting=" + value, warnings.size(), is(0));
+        }
     }
 
     /**
@@ -331,7 +364,8 @@ public class XlsSendSyncLineSeparatorTest {
             book.write(stream);
         }
         TestDataConverter.convert(new ConversionRequest.Builder()
-                .sourceFormat(DataFormat.XLS).targetFormat(DataFormat.YAML).inputPath(in).outputPath(out).build());
+                .sourceFormat(DataFormat.XLS).targetFormat(DataFormat.YAML).inputPath(in).outputPath(out)
+                .sendSyncInterpretsLineSeparator(setting).build());
         return new String(Files.readAllBytes(out.resolve("FooTest/case1.yaml")), StandardCharsets.UTF_8);
     }
 
@@ -356,7 +390,8 @@ public class XlsSendSyncLineSeparatorTest {
                 + "        rows:\n          - [\"" + escaped + "\"]\n";
         Files.write(in.resolve("FooTest/case1.yaml"), yaml.getBytes(StandardCharsets.UTF_8));
         TestDataConverter.convert(new ConversionRequest.Builder()
-                .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.XLS).inputPath(in).outputPath(out).build());
+                .sourceFormat(DataFormat.YAML).targetFormat(DataFormat.XLS).inputPath(in).outputPath(out)
+                .sendSyncInterpretsLineSeparator(setting).build());
         try (InputStream stream = Files.newInputStream(out.resolve("FooTest.xlsx"))) {
             Sheet sheet = new XSSFWorkbook(stream).getSheet("case1");
             for (Row row : sheet) {

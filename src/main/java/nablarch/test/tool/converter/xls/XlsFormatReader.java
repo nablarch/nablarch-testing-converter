@@ -61,10 +61,33 @@ public class XlsFormatReader implements TestDataFormatReader {
     private final XlsParserAccessor accessor;
 
     /**
+     * 送信同期メッセージのパーサが {@code \r} を CR に戻す設定かの指定。指定なし（{@code null}）のときだけ、
+     * 電文に {@code \r} があれば警告する。
+     */
+    private final Boolean sendSyncInterpretsLineSeparator;
+
+    /**
      * {@link PoiXlsReader} で Excel を読むアクセサを使って生成する。
      */
     public XlsFormatReader() {
-        this(new XlsParserAccessor(new PoiXlsReader()));
+        this((Boolean) null);
+    }
+
+    /**
+     * {@link PoiXlsReader} で Excel を読むアクセサを使い、送信同期メッセージの {@code \r} の扱いを指定して生成する。
+     *
+     * <p>
+     * 送信同期メッセージのパーサ（{@code messagingTestDataParser}）が {@code LineSeparatorInterpreter} を持つなら
+     * {@code true}、持たないなら {@code false} を指定する。{@code false} のとき、電文のデータ行の {@code \r}
+     * （2 文字）は CR に戻さず、2 文字のまま読む。{@code null}（指定なし）は {@code true} と同じに読み、電文に
+     * {@code \r} があれば警告する。
+     * </p>
+     *
+     * @param sendSyncInterpretsLineSeparator 送信同期メッセージのパーサが {@code \r} を CR に戻すか（{@code null} 可）
+     */
+    public XlsFormatReader(Boolean sendSyncInterpretsLineSeparator) {
+        this(new XlsParserAccessor(new PoiXlsReader(), !Boolean.FALSE.equals(sendSyncInterpretsLineSeparator)),
+                sendSyncInterpretsLineSeparator);
     }
 
     /**
@@ -73,7 +96,19 @@ public class XlsFormatReader implements TestDataFormatReader {
      * @param accessor 本体再利用のためのアクセサ
      */
     XlsFormatReader(XlsParserAccessor accessor) {
+        this(accessor, null);
+    }
+
+    /**
+     * アクセサと、送信同期メッセージの {@code \r} の扱いを指定するコンストラクタ。
+     *
+     * @param accessor                        本体再利用のためのアクセサ
+     * @param sendSyncInterpretsLineSeparator 送信同期メッセージのパーサが {@code \r} を CR に戻すか（{@code null} 可。
+     *                                        {@code null} のときだけ警告する）
+     */
+    private XlsFormatReader(XlsParserAccessor accessor, Boolean sendSyncInterpretsLineSeparator) {
         this.accessor = accessor;
+        this.sendSyncInterpretsLineSeparator = sendSyncInterpretsLineSeparator;
     }
 
     /**
@@ -293,7 +328,7 @@ public class XlsFormatReader implements TestDataFormatReader {
             FileView view = DataFileAccessor.read(body);
             List<List<String>> bodyLines =
                     accessor.readBlockBodyLines(basePath, resourceName, groupId, identifier, type);
-            warnEscapedCarriageReturn(resourceName, type, identifier, bodyLines);
+            warnEscapedCarriageReturnUnlessSpecified(resourceName, type, identifier, bodyLines);
             int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
             result.add(new MessageDataBlock(type, groupId, identifier,
                     directivesOf(view, bodyLines, firstNameRow),
@@ -304,8 +339,23 @@ public class XlsFormatReader implements TestDataFormatReader {
     }
 
     /**
-     * 送信同期メッセージの本文のセルに、改行（CR）の記法 {@code \r}（バックスラッシュと {@code r} の 2 文字）が
-     * あれば警告する。
+     * 送信同期メッセージの {@code \r} の扱いが指定されていないときだけ、{@link #warnEscapedCarriageReturn} で警告する。
+     *
+     * @param resourceName リソース名
+     * @param type         データタイプ（送信同期メッセージ）
+     * @param identifier   識別子（リクエスト ID）
+     * @param bodyLines    ブロックの生のボディ行
+     */
+    private void warnEscapedCarriageReturnUnlessSpecified(String resourceName, DataType type, String identifier,
+                                                          List<List<String>> bodyLines) {
+        if (sendSyncInterpretsLineSeparator == null) {
+            warnEscapedCarriageReturn(resourceName, type, identifier, bodyLines);
+        }
+    }
+
+    /**
+     * 送信同期メッセージのデータ行のセルに、改行（CR）の記法 {@code \r}（バックスラッシュと {@code r} の 2 文字）が
+     * あれば警告する。送信同期メッセージの {@code \r} の扱いが指定されていないときだけ呼ばれる。
      *
      * <p>
      * 本体は、送信同期メッセージを、プロジェクトが {@code messagingTestDataParser} の名前で登録したパーサで読む。
@@ -330,7 +380,10 @@ public class XlsFormatReader implements TestDataFormatReader {
                             + " With the messagingTestDataParser configuration shown in the documentation (no LineSeparatorInterpreter),"
                             + " the testing framework does not interpret \\r in this data type and reads it as"
                             + " a backslash followed by 'r', but the converted YAML holds it as a carriage return (CR),"
-                            + " so the value differs from what the testing framework reads. Conversion continues.");
+                            + " so the value differs from what the testing framework reads. Conversion continues."
+                            + " If yours has no LineSeparatorInterpreter, set"
+                            + " <sendSyncInterpretsLineSeparator>false</sendSyncInterpretsLineSeparator> in the plugin"
+                            + " configuration; if it has one, set it to true. Either value suppresses this warning.");
                     return;
                 }
             }
@@ -354,7 +407,7 @@ public class XlsFormatReader implements TestDataFormatReader {
         FileView view = DataFileAccessor.read(body);
         List<List<String>> bodyLines =
                 accessor.readBlockBodyLines(basePath, resourceName, header.getGroupId(), identifier, type);
-        warnEscapedCarriageReturn(resourceName, type, identifier, bodyLines);
+        warnEscapedCarriageReturnUnlessSpecified(resourceName, type, identifier, bodyLines);
         int firstNameRow = firstNameRow(view, bodyLines, view.getDirectives().keySet());
         return new MessageDataBlock(type, "", identifier,
                 directivesOf(view, bodyLines, firstNameRow),

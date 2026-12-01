@@ -1,6 +1,5 @@
 package nablarch.test.tool.converter;
 
-import static java.util.Collections.emptyList;
 import static org.hamcrest.CoreMatchers.is;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
@@ -75,7 +74,7 @@ public class FormatHandlerBoundaryTest {
             // Then
             assertThat("カレント直下へ書かれる", Files.isRegularFile(written), is(true));
 
-            TestDataContainer read = new XlsFormatHandler().read(written, emptyList());
+            TestDataContainer read = new XlsFormatHandler().read(written, request());
             assertThat(read.getName(), is(book));
             assertThat(read.getSections().size(), is(1));
             assertThat(read.getSections().get(0).getName(), is("s1"));
@@ -127,7 +126,7 @@ public class FormatHandlerBoundaryTest {
 
         // When / Then
         try {
-            new YamlFormatHandler().read(missing, emptyList());
+            new YamlFormatHandler().read(missing, request());
             fail("should throw UncheckedIOException");
         } catch (UncheckedIOException e) {
             assertThat(e.getMessage(), is("failed to list YAML files: " + missing));
@@ -152,4 +151,12 @@ public class FormatHandlerBoundaryTest {
         return new TestDataContainer(book, Collections.singletonList(new TestDataSection(sheet, blocks)));
     }
 
+
+    /** 読み込みに使う変換リクエスト（シート除外なし・設定は既定）。 */
+    private static ConversionRequest request() {
+        return new ConversionRequest.Builder()
+                .sourceFormat(DataFormat.XLS).targetFormat(DataFormat.YAML)
+                .inputPath(java.nio.file.Paths.get(".")).outputPath(java.nio.file.Paths.get("."))
+                .build();
+    }
 }

@@ -273,6 +273,37 @@ public final class FrameworkOracle {
     }
 
     /**
+     * 送信同期電文を、{@code messagingTestDataParser} のインタープリタ列を指定して識別子で本体に読ませる。
+     *
+     * <p>
+     * 解説書の設定例の {@code messagingTestDataParser} は、{@code LineSeparatorInterpreter} を持たない
+     * （{@code null}・引用符・合成のインタープリタだけ）。プロジェクトが {@code LineSeparatorInterpreter} を
+     * 足した設定と、足さない設定の両方を、本体に読ませて値を比べるために使う。
+     * </p>
+     *
+     * @param dir                  ディレクトリ
+     * @param resource             リソース名
+     * @param identifier           識別子（リクエスト ID）
+     * @param type                 データタイプ（送信同期系）
+     * @param withLineSeparator    {@code LineSeparatorInterpreter} を持つパーサで読むなら {@code true}
+     * @return 同じデータタイプ・識別子の最初のブロックの本文。無ければ {@code null}
+     */
+    public static FixedLengthFile sendSyncBodyByIdentifier(String dir, String resource, String identifier,
+                                                           DataType type, boolean withLineSeparator) {
+        List<TestDataInterpreter> interpreters = new ArrayList<TestDataInterpreter>();
+        interpreters.add(new BinaryFileInterpreter(dir));
+        interpreters.add(new NullInterpreter());
+        interpreters.add(new QuotationTrimmer());
+        if (withLineSeparator) {
+            interpreters.add(new LineSeparatorInterpreter());
+        }
+        SendSyncMessageParser parser = new SendSyncMessageParser(new PoiXlsReader(), interpreters, type);
+        parser.parse(dir, resource, identifier, false);
+        List<FixedLengthFile> bodies = parser.getDelegate().getResult();
+        return bodies.isEmpty() ? null : bodies.get(0);
+    }
+
+    /**
      * ファイル・電文の値を、行ごとの値のリストとして取り出す。
      *
      * <p>
@@ -286,5 +317,44 @@ public final class FrameworkOracle {
      */
     public static List<List<String>> recordValues(DataFile file) {
         return DataFileInspector.values(file);
+    }
+
+    /**
+     * 送信同期電文を、{@code messagingTestDataParser} のインタープリタ列を指定して、グループ ID で本体に読ませる。
+     *
+     * @param dir               ディレクトリ
+     * @param resource          リソース名
+     * @param groupId           整形済みグループ ID
+     * @param type              データタイプ（送信同期系）
+     * @param withLineSeparator {@code LineSeparatorInterpreter} を持つパーサで読むなら {@code true}
+     * @return 本文の固定長ファイル一覧（記述順）
+     */
+
+    /**
+     * 送信同期電文を、{@code messagingTestDataParser} のインタープリタ列を指定して、グループ ID で本体に読ませる。
+     *
+     * @param dir               ディレクトリ
+     * @param resource          リソース名
+     * @param groupId           整形済みグループ ID
+     * @param type              データタイプ（送信同期系）
+     * @param withLineSeparator {@code LineSeparatorInterpreter} を持つパーサで読むなら {@code true}
+     * @return 本文の固定長ファイル一覧（記述順）
+     */
+    public static List<FixedLengthFile> sendSyncBodies(String dir, String resource, String groupId, DataType type,
+                                                       boolean withLineSeparator) {
+        List<TestDataInterpreter> interpreters = new ArrayList<TestDataInterpreter>();
+        interpreters.add(new BinaryFileInterpreter(dir));
+        interpreters.add(new NullInterpreter());
+        interpreters.add(new QuotationTrimmer());
+        if (withLineSeparator) {
+            interpreters.add(new LineSeparatorInterpreter());
+        }
+        GroupMessageParser parser = new GroupMessageParser(new PoiXlsReader(), interpreters, type);
+        parser.parse(dir, resource, groupId, false);
+        List<FixedLengthFile> bodies = new ArrayList<FixedLengthFile>();
+        for (MessagePool pool : parser.getResult()) {
+            bodies.add(MessagePoolInspector.sourceOf(pool));
+        }
+        return bodies;
     }
 }

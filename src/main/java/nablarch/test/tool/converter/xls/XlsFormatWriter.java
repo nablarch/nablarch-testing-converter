@@ -57,6 +57,12 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     /** 出力拡張子。 */
     private static final String EXTENSION = ".xlsx";
 
+    /**
+     * xlsx のセルの文字列に CR を持たせる書き方。xlsx の XML は、文字列の中の CR を LF に正規化するため、
+     * CR は {@code _x000D_} と書く（POI が、読むときに CR に戻す）。
+     */
+    private static final String CR_ESCAPE_IN_XLSX = "_x000D_";
+
     /** {@code null} を表す Excel 記法。 */
     private static final String NULL_LITERAL = "null";
 
@@ -76,6 +82,12 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     private final ExcelFormatConfig config;
 
     /**
+     * 送信同期メッセージの {@code \r} の扱いの指定。{@code TRUE}＝本体が CR に戻す設定、{@code FALSE}＝戻さない設定、
+     * {@code null}＝指定なし（{@code TRUE} と同じに書き、CR があれば警告する）。
+     */
+    private final Boolean sendSyncInterpretsLineSeparator;
+
+    /**
      * 既定の整形設定（{@link ExcelFormatConfig#defaults()}）で構成する。
      */
     public XlsFormatWriter() {
@@ -88,7 +100,34 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param config 整形設定
      */
     public XlsFormatWriter(ExcelFormatConfig config) {
+        this(config, null);
+    }
+
+    /**
+     * 整形設定と、送信同期メッセージの {@code \r} の扱いを指定して構成する。
+     *
+     * <p>
+     * 本体（テスティングフレームワーク）の送信同期メッセージのパーサ（{@code messagingTestDataParser}）が
+     * {@code LineSeparatorInterpreter} を持つなら {@code true}、持たないなら {@code false} を指定する。
+     * </p>
+     * <ul>
+     *   <li>{@code true}: 値の CR は Excel 記法の {@code \r}（2 文字）で書く。</li>
+     *   <li>{@code false}: 本体は {@code \r} を CR に戻さないため、値の CR は {@code \r} に直さず、セルの CR として
+     *       書く（xlsx の文字列は CR を {@code _x000D_} と書く）。値の 2 文字（バックスラッシュと {@code r}）は
+     *       変えずに書く。</li>
+     *   <li>{@code null}（指定なし）: {@code true} と同じに書き、値に CR があれば警告する。</li>
+     * </ul>
+     *
+     * <p>
+     * 対象は送信同期メッセージの電文だけで、ほかのデータタイプは指定によらず CR を {@code \r} で書く。
+     * </p>
+     *
+     * @param config                          整形設定
+     * @param sendSyncInterpretsLineSeparator 送信同期メッセージのパーサが {@code \r} を CR に戻すか（{@code null} 可）
+     */
+    public XlsFormatWriter(ExcelFormatConfig config, Boolean sendSyncInterpretsLineSeparator) {
         this.config = config;
+        this.sendSyncInterpretsLineSeparator = sendSyncInterpretsLineSeparator;
     }
 
     /**
@@ -275,9 +314,9 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     private BlockLayout layoutFile(FileDataBlock block) {
         BlockLayout l = new BlockLayout(block.getDataType(), block.getIdentifier());
         l.add(RowKind.META, Arrays.asList(marker(block)));
-        appendKeyValueRows(l, block.getDirectives());
+        appendKeyValueRows(l, block.getDirectives(), false);
         boolean fixed = block.getFileType() == FileDataBlock.FileType.FIXED;
-        appendRecords(l, block.getRecords(), fixed, false, block.getIdentifier());
+        appendRecords(l, block.getRecords(), fixed, false, block.getIdentifier(), false);
         return l;
     }
 
@@ -291,23 +330,30 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
     private BlockLayout layoutMessage(MessageDataBlock block) {
         BlockLayout l = new BlockLayout(block.getDataType(), block.getIdentifier());
         l.add(RowKind.META, Arrays.asList(marker(block)));
-        appendKeyValueRows(l, block.getDirectives());
-        appendKeyValueRows(l, block.getFwHeaderFields());
+        // 送信同期メッセージのパーサが \r を CR に戻さない指定のとき、CR は \r に直さず、CR のまま書く
+        boolean keepCr = Boolean.FALSE.equals(sendSyncInterpretsLineSeparator)
+                && XlsDataTypeUtil.isSendSyncType(block.getDataType());
+        appendKeyValueRows(l, block.getDirectives(), keepCr);
+        appendKeyValueRows(l, block.getFwHeaderFields(), keepCr);
         // 本文は固定長（長さ行を持つ）。電文のデータ行の列 0 には、種類によらず no（連番）を書く。
         // 本体の電文のパーサは、記法を解釈した後のセルがすべて空の行を読み飛ばす。値がすべて空（空文字や null の
         // 記法を含む）のデータ行は、解釈すると空になるので、列 0 の no で残す。
-        appendRecords(l, block.getRecords(), true, true, block.getIdentifier());
-        warnCarriageReturn(block);
+        appendRecords(l, block.getRecords(), true, true, block.getIdentifier(), keepCr);
+        if (sendSyncInterpretsLineSeparator == null) {
+            warnCarriageReturn(block);
+        }
         return l;
     }
 
     /**
-     * 送信同期メッセージの本文の値に CR があれば警告する。
+     * 送信同期メッセージのデータ行の値に CR があれば警告する。送信同期メッセージの {@code \r} の扱いが指定されて
+     * いないときだけ呼ばれる。
      *
      * <p>
      * CR は Excel 記法の {@code \r}（2 文字）で書く。本体は、送信同期メッセージを、プロジェクトが
      * {@code messagingTestDataParser} の名前で登録したパーサで読む。解説書の設定例では、このパーサは
-     * {@code LineSeparatorInterpreter} を含まず、この 2 文字を CR に戻さず、2 文字のまま読む。このため値が YAML の値と変わるが、変換は止めない。
+     * {@code LineSeparatorInterpreter} を含まず、この 2 文字を CR に戻さず、2 文字のまま読む。
+     * このため値が YAML の値と変わるが、変換は止めない。
      * 1 ブロックにつき 1 件だけ警告する。
      * </p>
      *
@@ -326,7 +372,10 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
                                 + " It is written to the Excel file as \\r, but with the messagingTestDataParser configuration"
                                 + " shown in the documentation (no LineSeparatorInterpreter), the testing framework"
                                 + " does not interpret \\r in this data type and reads it as a backslash followed"
-                                + " by 'r', so the value differs from the YAML. Conversion continues.");
+                                + " by 'r', so the value differs from the YAML. Conversion continues."
+                                + " If yours has no LineSeparatorInterpreter, set"
+                                + " <sendSyncInterpretsLineSeparator>false</sendSyncInterpretsLineSeparator> in the plugin"
+                                + " configuration; if it has one, set it to true. Either value suppresses this warning.");
                         return;
                     }
                 }
@@ -346,10 +395,11 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param fixed      固定長（長さ行を持つ）なら真
      * @param numbered   データ行の列 0 に no（連番）を置くなら真。電文で真にする
      * @param identifier 識別子（診断メッセージ用）
+     * @param keepCr     値の CR を {@code \r} に直さず CR のまま書くなら真
      * @throws IllegalStateException 2 レコード目以降のレコード種別が空の場合
      */
     private void appendRecords(BlockLayout l, List<RecordLayout> records,
-                               boolean fixed, boolean numbered, String identifier) {
+                               boolean fixed, boolean numbered, String identifier, boolean keepCr) {
         for (int i = 0; i < records.size(); i++) {
             RecordLayout record = records.get(i);
             String recordType = record.getRecordType();
@@ -359,7 +409,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
                                 + " (If column 0 is empty, the testing framework's parser reads the row as a data row of the preceding record.)"
                                 + " identifier=[" + identifier + "] record number=" + i);
             }
-            appendRecord(l, record, fixed, numbered);
+            appendRecord(l, record, fixed, numbered, keepCr);
         }
     }
 
@@ -371,7 +421,8 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param fixed    固定長（長さ行を持つ）なら真
      * @param numbered データ行の列 0 に no（連番）を置くなら真。電文で真にする
      */
-    private void appendRecord(BlockLayout l, RecordLayout record, boolean fixed, boolean numbered) {
+    private void appendRecord(BlockLayout l, RecordLayout record, boolean fixed, boolean numbered,
+                              boolean keepCr) {
         List<FieldDef> fields = record.getFields();
 
         List<String> nameRow = new ArrayList<>();
@@ -399,7 +450,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
 
         int seq = 1;
         for (List<String> values : record.getRows()) {
-            List<String> valueCells = literals(values);
+            List<String> valueCells = literals(values, keepCr);
             // 空セルだけの行は本体が捨てるため、先頭フィールドへ空文字記法を書く（ファイル向け。ファイルの列 0 は
             // 空なので、これで行を残す。電文は列 0 の no で行が残るが、同じ書き方にそろえる）。
             if (!valueCells.isEmpty() && isAllBlank(valueCells)) {
@@ -418,10 +469,10 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param l   版面
      * @param map キー → 値（記述順）
      */
-    private void appendKeyValueRows(BlockLayout l, Map<String, String> map) {
+    private void appendKeyValueRows(BlockLayout l, Map<String, String> map, boolean keepCr) {
         for (Map.Entry<String, String> entry : map.entrySet()) {
             l.add(RowKind.DIRECTIVE,
-                  Arrays.asList(entry.getKey(), toCellNotation(nullToEmpty(entry.getValue()))));
+                  Arrays.asList(entry.getKey(), toCellNotation(nullToEmpty(entry.getValue()), keepCr)));
         }
     }
 
@@ -533,10 +584,10 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param row 値（{@code null} セルを含みうる）
      * @return 版面用の文字列リスト
      */
-    private static List<String> literals(List<String> row) {
+    private static List<String> literals(List<String> row, boolean keepCr) {
         List<String> result = new ArrayList<>(row.size());
         for (String value : row) {
-            result.add(toCellNotation(value));
+            result.add(toCellNotation(value, keepCr));
         }
         return result;
     }
@@ -548,7 +599,7 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @return 版面用の文字列リスト
      */
     private static List<String> entryCells(List<String> row) {
-        List<String> cells = literals(row);
+        List<String> cells = literals(row, false);
         if (isAllBlank(cells)) {
             Collections.fill(cells, EMPTY_STRING_NOTATION);
         }
@@ -586,11 +637,11 @@ public final class XlsFormatWriter implements TestDataFormatWriter {
      * @param value 解釈後の値
      * @return セル文字列
      */
-    private static String toCellNotation(String value) {
+    private static String toCellNotation(String value, boolean keepCr) {
         if (value == null) {
             return NULL_LITERAL;
         }
-        String notation = value.replace("\r", "\\r");
+        String notation = value.replace("\r", keepCr ? CR_ESCAPE_IN_XLSX : "\\r");
         if (NULL_LITERAL.equalsIgnoreCase(notation) || isQuotationWrapped(notation)
                 || notation.startsWith(COMMENT_PREFIX)) {
             return '"' + notation + '"';

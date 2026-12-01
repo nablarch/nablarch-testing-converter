@@ -38,8 +38,9 @@ final class XlsFormatHandler implements FormatHandler {
     }
 
     @Override
-    public TestDataContainer read(Path bookFile, List<String> excludeSheets) {
-        XlsFormatReader reader = new XlsFormatReader();
+    public TestDataContainer read(Path bookFile, ConversionRequest request) {
+        List<String> excludeSheets = request.getExcludeSheets();
+        XlsFormatReader reader = new XlsFormatReader(request.getSendSyncInterpretsLineSeparator());
         String basePath = parentOf(bookFile);
         String bookName = ConverterPathResolver.stripExtension(bookFile.getFileName().toString());
 
@@ -87,7 +88,7 @@ final class XlsFormatHandler implements FormatHandler {
 
     @Override
     public TestDataFormatWriter createWriter(ConversionRequest request) {
-        return new XlsFormatWriter(request.getExcelFormatConfig());
+        return new XlsFormatWriter(request.getExcelFormatConfig(), request.getSendSyncInterpretsLineSeparator());
     }
 
     @Override

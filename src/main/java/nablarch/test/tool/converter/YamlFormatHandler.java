@@ -34,8 +34,8 @@ final class YamlFormatHandler implements FormatHandler {
     }
 
     @Override
-    public TestDataContainer read(Path yamlDir, List<String> excludeSheets) {
-        // YAML にはシート除外の概念がなく、excludeSheets は使用しない
+    public TestDataContainer read(Path yamlDir, ConversionRequest request) {
+        // YAML にはシート除外の概念がなく、excludeSheets は使用しない。送信同期メッセージの \r の扱いも、読み方に影響しない
         YamlFormatReader reader = new YamlFormatReader();
         String basePath = yamlDir.toString();
         String dirName = yamlDir.getFileName().toString();
