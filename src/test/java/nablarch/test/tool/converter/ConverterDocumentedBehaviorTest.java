@@ -128,8 +128,8 @@ public class ConverterDocumentedBehaviorTest {
      * <ul>
      *   <li><b>未知のディレクティブ名（V-DKEY）</b> —— スキーマ非適合でもあるため、上流ローダの
      *       スキーマ検証が {@code YamlSchemaValidationException} を投げる
-     *       （{@code $.setup_files[0].directives: プロパティ 'no-such-directive' がスキーマで
-     *       定義されておらず……}）</li>
+     *       （{@code $.setup_files[0].directives: property 'no-such-directive' is not defined in the
+     *       schema and the schema does not allow additional properties}）</li>
      *   <li><b>フィールド名の重複（V-FNAME）</b> —— 本体のレコード解析が
      *       {@code IllegalArgumentException: Duplicate field names are not permitted in a record.} を投げる</li>
      * </ul>
