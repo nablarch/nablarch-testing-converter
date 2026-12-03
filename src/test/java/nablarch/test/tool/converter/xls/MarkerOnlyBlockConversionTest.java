@@ -22,11 +22,9 @@ import nablarch.test.core.reader.yaml.YamlLoader;
 import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
-import nablarch.test.tool.converter.yaml.ValidationError;
 import nablarch.test.tool.converter.yaml.YamlFormatReader;
 import nablarch.test.tool.converter.yaml.YamlFormatWriter;
 import nablarch.test.tool.converter.yaml.YamlFrameworkOracle;
-import nablarch.test.tool.converter.yaml.YamlTestDataValidator;
 
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -316,12 +314,12 @@ public class MarkerOnlyBlockConversionTest {
                    is(VALUES.size()));
     }
 
-    // ------------------------------------------------------------------ テスト 3: スキーマ検証
+    // ------------------------------------------------------------------ テスト 3: YamlLoader での読み込み（スキーマ検証を含む）
 
     /**
      * Given: マーカーカラム {@code [no]} だけの {@code LIST_MAP} を持つ実 {@code .xlsx}。
-     * When : Excel → YAML へ変換し、変換後のディレクトリをスキーマ検証に掛ける。
-     * Then : 検証エラーが 1 件も出ない。
+     * When : Excel → YAML へ変換し、変換後のディレクトリを {@code YamlLoader} で読む。
+     * Then : 例外にならず（{@code YamlLoader} が読み込み時にスキーマ検証する）、{@code list_maps} が読める。
      *
      * <p>
      * {@code rows} の要素はキー名を制約しないオブジェクトであるため、マーカーカラムをキーにした行も
@@ -329,34 +327,34 @@ public class MarkerOnlyBlockConversionTest {
      * </p>
      */
     @Test
-    public void convertedYamlPassesSchemaValidation() {
+    public void convertedYamlCanBeLoadedByYamlLoader() {
         // Given
         writeXls(dir(1), "LIST_MAP=" + LIST_MAP_ID);
 
         // When
         xlsToYaml(dir(1), dir(2));
-        List<ValidationError> errors = new YamlTestDataValidator().validate(dir(2));
+        Map<String, Object> yaml = YamlLoader.loadWithoutCache(dir(2).toAbsolutePath().toString(), SHEET);
 
         // Then
-        assertThat("スキーマ検証のエラー件数（内容: " + errors + "）", errors.size(), is(0));
+        assertThat("list_maps のエントリ数", ((List<?>) yaml.get("list_maps")).size(), is(1));
     }
 
     /**
      * Given: マーカーカラム {@code [no]} だけの {@code SETUP_TABLE} を持つ実 {@code .xlsx}。
-     * When : Excel → YAML へ変換し、変換後のディレクトリをスキーマ検証に掛ける。
-     * Then : 検証エラーが 1 件も出ない（テーブル系のセクションも同じ）。
+     * When : Excel → YAML へ変換し、変換後のディレクトリを {@code YamlLoader} で読む。
+     * Then : 例外にならず、{@code setup_tables} が読める（テーブル系のセクションも同じ）。
      */
     @Test
-    public void convertedYamlTablePassesSchemaValidation() {
+    public void convertedYamlTableCanBeLoadedByYamlLoader() {
         // Given
         writeXls(dir(1), "SETUP_TABLE=" + TABLE);
 
         // When
         xlsToYaml(dir(1), dir(2));
-        List<ValidationError> errors = new YamlTestDataValidator().validate(dir(2));
+        Map<String, Object> yaml = YamlLoader.loadWithoutCache(dir(2).toAbsolutePath().toString(), SHEET);
 
         // Then
-        assertThat("スキーマ検証のエラー件数（内容: " + errors + "）", errors.size(), is(0));
+        assertThat("setup_tables のエントリ数", ((List<?>) yaml.get("setup_tables")).size(), is(1));
     }
 
     // ------------------------------------------------------------------ テスト 4: 非回帰

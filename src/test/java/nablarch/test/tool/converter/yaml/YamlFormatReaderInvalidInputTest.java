@@ -661,9 +661,8 @@ public class YamlFormatReaderInvalidInputTest {
      * <p>
      * <b>本テストは、{@code nablarch-testing-yaml} で読んだときと同じ結果になることを固定する
      * （原因は本ツールの外にある）。</b>YAML 形式には記述時エラーの一覧が無く、
-     * <b>読み込みでエラーにすることは定められていない</b>。フィールド数と要素数の一致に触れるのは
-     * {@code YamlTestDataValidator} の検査だけであり、その検証は変換の処理経路に組み込まれておらず、
-     * 変換の実行時に自動では呼び出されない。
+     * <b>読み込みでエラーにすることは定められていない</b>。フィールド数と要素数の一致を検査する処理は、
+     * 変換の処理経路にも {@code nablarch-testing-yaml} にも無い。
      * <b>記法に無い書き方について「あるべき姿」を主張するテストは置かない。</b>
      * </p>
      *
@@ -1272,8 +1271,7 @@ public class YamlFormatReaderInvalidInputTest {
      * <b>スキーマ検証は通る。</b>{@code nablarch-testing-yaml} のスキーマの
      * {@code $defs.field_def.properties.length} は、可変長で {@code length} を禁じておらず
      * （「可変長ファイルでは不要（省略可）」とだけ書く）、
-     * {@code YamlTestDataValidator} はそのスキーマをクラスパスから読むだけである。
-     * <b>そのため、converter 側の中間モデルの生成時に {@code IllegalArgumentException} で落ちる。</b>
+     * <b>そのためスキーマ検証は通り、converter 側の中間モデルの生成時に {@code IllegalArgumentException} で落ちる。</b>
      * 本テストはその型とメッセージの両方を主張している。
      * </p>
      *

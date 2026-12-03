@@ -4,7 +4,6 @@ import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -13,11 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.List;
 
 import nablarch.test.tool.converter.xls.ExcelFormatConfig;
-import nablarch.test.tool.converter.yaml.ValidationError;
-import nablarch.test.tool.converter.yaml.YamlTestDataValidator;
 
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.junit.Before;
@@ -101,85 +97,6 @@ public class ConverterDocumentedBehaviorTest {
                 + "        B: \"2\"\n";
     }
 
-    // ------------------------------------------------------------------ 変換は検証を呼ばない
-
-    /**
-     * Given: {@code YamlTestDataValidator} が問題として報告する YAML
-     *        （フィールド 2 件に対しデータ行が 3 要素 ＝ V-COL）。
-     * When : その YAML を変換元にして {@code TestDataConverter.convert} を実行する。
-     * Then : <b>検証を理由に失敗しない</b>（例外にならず、コンテナ 1 件を変換する）（<b>負のテスト</b>）。
-     *
-     * <p>
-     * 変換ツールの仕様
-     * 検証は利用者に提供しておらず、変換の処理経路にも組み込まれていない（テストで YAML を確かめるためにだけ
-     * 使う）。そのため、変換の実行時に自動では呼び出されない。
-     * </p>
-     *
-     * <p>
-     * <b>「検証が報告する種類の YAML である」ことも同じ入力で確かめる。</b>そうしないと、
-     * ただ変換できる YAML を渡しただけのテストになるためである。
-     * </p>
-     *
-     * <p>
-     * <b>検証の 7 項目すべてが変換を通るわけではない。</b>ただし止めているのは
-     * いずれも {@code YamlTestDataValidator} ではなく<b>上流</b>であり、記法と
-     * 矛盾しない。
-     * </p>
-     * <ul>
-     *   <li><b>未知のディレクティブ名（V-DKEY）</b> —— スキーマ非適合でもあるため、上流ローダの
-     *       スキーマ検証が {@code YamlSchemaValidationException} を投げる
-     *       （{@code $.setup_files[0].directives: property 'no-such-directive' is not defined in the
-     *       schema and the schema does not allow additional properties}）</li>
-     *   <li><b>フィールド名の重複（V-FNAME）</b> —— 本体のレコード解析が
-     *       {@code IllegalArgumentException: Duplicate field names are not permitted in a record.} を投げる</li>
-     * </ul>
-     * <p>
-     * 本テストは<b>スキーマも本体の解析も通る V-COL</b> で押さえる。V-COL の余りの値は、本体の
-     * {@code DataFileFragment#addValue} がフィールド名の件数ぶんしか値を取り出さないため、converter に
-     * 届く前に黙って捨てられる（本ツールの外の挙動である）。
-     * </p>
-     */
-    @Test
-    public void convertDoesNotRunValidation() {
-        // Given
-        Path container = in.resolve(CONTAINER);
-        writeYaml(container, UNIT, ""
-                + "setup_files:\n"
-                + "  - path: \"test.dat\"\n"
-                + "    type: fixed\n"
-                + "    records:\n"
-                + "      - record_type: \"\"\n"
-                + "        fields:\n"
-                + "          - {name: col1, type: 半角英字, length: \"3\"}\n"
-                + "          - {name: col2, type: 半角英字, length: \"3\"}\n"
-                + "        rows:\n"
-                + "          - [\"a\", \"b\", \"c\"]\n");
-
-        // When / Then: 検証は問題として報告する
-        List<ValidationError> errors = new YamlTestDataValidator().validate(container);
-        assertThat("検証は問題を報告する", errors.size(), is(1));
-        assertThat(messagesOf(errors), containsString("[V-COL]"));
-
-        // When / Then: それでも変換は失敗しない
-        int count = TestDataConverter.convert(DataFormat.YAML, DataFormat.XLS, in, out);
-        assertThat("変換したコンテナ件数", count, is(1));
-        assertTrue("変換結果が出力されている", Files.exists(out.resolve(CONTAINER + ".xlsx")));
-    }
-
-    /**
-     * 検証エラーのメッセージを連結する。
-     *
-     * @param errors 検証エラー
-     * @return 連結したメッセージ
-     */
-    private static String messagesOf(List<ValidationError> errors) {
-        StringBuilder sb = new StringBuilder();
-        for (ValidationError error : errors) {
-            sb.append(error.getMessage()).append('\n');
-        }
-        return sb.toString();
-    }
-
     // ------------------------------------------------------------------ YAML のコメントは残らない
 
     /**
@@ -254,49 +171,6 @@ public class ConverterDocumentedBehaviorTest {
         assertThat("出力内容が一致する",
                 readText(withOption.resolve(CONTAINER), UNIT),
                 is(readText(withoutOption.resolve(CONTAINER), UNIT)));
-    }
-
-    // ------------------------------------------------------------------ 検証は直下のファイルだけを見る
-
-    /**
-     * Given: 直下とサブディレクトリの両方に不正な YAML を置いたディレクトリ構成。
-     * When : {@code YamlTestDataValidator#validate} を、直下に {@code .yaml} を持つディレクトリと
-     *        持たない上位ディレクトリのそれぞれで呼ぶ。
-     * Then : 前者は<b>直下のぶんだけ</b>を返し、後者は空リストを返す。
-     *
-     * <p>
-     * 変換ツールの仕様
-     * 指定したディレクトリの直下にある {@code .yaml} ファイルだけを検査し、サブディレクトリはたどらない。
-     * ……上位のディレクトリを指定すると、1 件も検査しないまま空のリストが返る。
-     * </p>
-     */
-    @Test
-    public void validateLooksOnlyAtDirectChildren() {
-        // Given
-        Path container = in.resolve(CONTAINER);
-        String vcol = ""
-                + "setup_files:\n"
-                + "  - path: \"test.dat\"\n"
-                + "    type: fixed\n"
-                + "    records:\n"
-                + "      - record_type: \"\"\n"
-                + "        fields:\n"
-                + "          - {name: col1, type: 半角英字, length: \"3\"}\n"
-                + "        rows:\n"
-                + "          - [\"a\", \"b\"]\n";
-        writeYaml(container, "direct", vcol);
-        writeYaml(container.resolve("nested"), "nested", vcol);
-
-        // When
-        List<ValidationError> direct = new YamlTestDataValidator().validate(container);
-        List<ValidationError> upper = new YamlTestDataValidator().validate(in);
-
-        // Then
-        assertThat("直下のぶんだけを検査する", direct.size(), is(1));
-        assertThat("サブディレクトリのファイルは検査しない",
-                direct.get(0).getFilePath(), containsString("direct.yaml"));
-        assertThat("直下に .yaml を持たない上位ディレクトリは空リスト",
-                upper, is(Collections.<ValidationError>emptyList()));
     }
 
     // ------------------------------------------------------------------ Excel 形式の整形設定は YAML の出力に効かない
