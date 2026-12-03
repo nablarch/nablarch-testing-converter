@@ -2,6 +2,7 @@ package nablarch.test.tool.converter;
 
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
@@ -17,6 +18,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import nablarch.core.repository.SystemRepository;
 
@@ -37,8 +41,8 @@ import org.junit.rules.TemporaryFolder;
  *
  * <p>
  * 電文のテストデータの FW 制御ヘッダに、既定にない項目名（{@code addHeader}）を書いたデータを、
- * Excel→YAML と YAML→Excel の両方向で変換する。項目名を渡さなければ、どちらの方向も、
- * {@code addHeader} を FW 制御ヘッダの項目名と認めずに変換が止まる。
+ * Excel→YAML と YAML→Excel の両方向で変換する。項目名を渡さなければ、{@code addHeader} を FW 制御ヘッダの項目名と
+ * 認めない。Excel→YAML は、{@code addHeader} をレコードの種別として読んで変換が進み、YAML→Excel は止まる。
  * </p>
  */
 public class FwHeaderFieldsConversionTest {
@@ -87,21 +91,45 @@ public class FwHeaderFieldsConversionTest {
     /**
      * Given: FW 制御ヘッダに既定にない項目 {@code addHeader} を書いた MESSAGE の Excel。項目名を渡さない。
      * When : Excel→YAML に変換する。
-     * Then : {@code addHeader} を FW 制御ヘッダの項目名と認めず、本体が値を読めずに変換が止まる。
+     * Then : {@code addHeader} を FW 制御ヘッダの項目名と認めず、レコードの種別として読む
+     *        （{@code fw_header} は出力されず、{@code addHeader} がレコードの種別になる）。
+     *        データ型の変換表では止めないため（{@link DataTypeMappingSetting}）、変換は止まらない。
+     *        代わりに、誤ってデータ型として読んだ値について、警告が出る。
      */
     @Test
-    public void excelToYaml_withoutFwHeaderFields_fails() throws Exception {
+    public void excelToYaml_withoutFwHeaderFields_readsAddHeaderAsRecord() throws Exception {
         // Given
         writeExcelWithAddHeader();
 
         // When
+        final List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                warnings.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(DataTypeMappingSetting.class.getName());
+        logger.addHandler(handler);
         try {
             TestDataConverter.convert(request(DataFormat.XLS, DataFormat.YAML, null));
-            fail("must throw");
-        } catch (IllegalStateException e) {
-            // Then
-            assertThat(e.getMessage(), containsString("can't get data"));
+        } finally {
+            logger.removeHandler(handler);
         }
+
+        // Then
+        String yaml = new String(Files.readAllBytes(out.resolve("FooTest/case1.yaml")), StandardCharsets.UTF_8);
+        assertThat(yaml, not(containsString("fw_header")));
+        assertThat(yaml, containsString("record_type: \"addHeader\""));
+        assertThat("誤って読んだデータ型の表記について、警告が出る", warnings.toString(), containsString("the data type [f1]"));
     }
 
     /**
@@ -165,8 +193,9 @@ public class FwHeaderFieldsConversionTest {
     /**
      * Given: FW 制御ヘッダに既定の {@code userId} を書いた MESSAGE の Excel。
      * When : 項目名を渡さずに変換する。{@code requestId}・{@code addHeader} を渡して変換する。
-     * Then : 渡さなければ変換できる。渡すと既定の項目名に足されず置き換わるため、{@code userId} が
-     *        FW 制御ヘッダの項目名でなくなり、変換が止まる。
+     * Then : 渡さなければ、{@code userId} を {@code fw_header} に出力する。渡すと既定の項目名に足されず置き換わるため、
+     *        {@code userId} が FW 制御ヘッダの項目名でなくなり、レコードの種別として読む
+     *        （変換表では検査しないため、変換は止まらない）。
      */
     @Test
     public void excelToYaml_fwHeaderFields_replacesDefaultNames() throws Exception {
@@ -181,13 +210,13 @@ public class FwHeaderFieldsConversionTest {
         assertThat(yaml, containsString("\"userId\": \"v\""));
 
         // When: 渡す
-        try {
-            TestDataConverter.convert(request(DataFormat.XLS, DataFormat.YAML, Arrays.asList("requestId", "addHeader")));
-            fail("must throw");
-        } catch (IllegalStateException e) {
-            // Then
-            assertThat(e.getMessage(), containsString("can't get data"));
-        }
+        Files.delete(out.resolve("FooTest/case1.yaml"));
+        TestDataConverter.convert(request(DataFormat.XLS, DataFormat.YAML, Arrays.asList("requestId", "addHeader")));
+
+        // Then
+        String replaced = new String(Files.readAllBytes(out.resolve("FooTest/case1.yaml")), StandardCharsets.UTF_8);
+        assertThat(replaced, not(containsString("fw_header")));
+        assertThat(replaced, containsString("record_type: \"userId\""));
     }
 
     /**
