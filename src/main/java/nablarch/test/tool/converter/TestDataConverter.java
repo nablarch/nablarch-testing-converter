@@ -87,7 +87,7 @@ public final class TestDataConverter {
 
         int converted = 0;
         for (Path src : source.findSources(request)) {
-            TestDataContainer container = DataTypeMappingSetting.whileReading(
+            TestDataContainer container = DataTypeMappingSetting.whileReading(src,
                     () -> FwHeaderFieldsSetting.whileReading(request.getFwHeaderFields(),
                             () -> source.read(src, request)));
             Path outputBase = target.resolveOutputBase(request, src);

@@ -9,11 +9,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import nablarch.core.repository.SystemRepository;
 import nablarch.test.core.file.BasicDataTypeMapping;
@@ -163,6 +168,50 @@ public class DataTypeMappingConversionTest {
         // Then
         assertThat(readYaml(), containsString("type: \"ABC\""));
         assertThat(SystemRepository.getObject(UTF8_KEY), is(sameInstance((Object) project)));
+    }
+
+    /**
+     * Given: データ型に組み込みの変換表に無い表記 {@code ABC} を書いた固定長ファイルの Excel。
+     * When : Excel→YAML、YAML→Excel の順に変換する。
+     * Then : 警告に、変換元のパスが入る。Excel→YAML はブックのファイル（ファイル名まで）、YAML→Excel は YAML のディレクトリ。
+     */
+    @Test
+    public void warning_hasSourcePathOfEachDirection() throws Exception {
+        // Given
+        writeExcel();
+        Path back = folder.newFolder("back").toPath();
+        final List<String> warnings = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                warnings.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger logger = Logger.getLogger(DataTypeMappingSetting.class.getName());
+        logger.addHandler(handler);
+
+        // When
+        try {
+            TestDataConverter.convert(DataFormat.XLS, DataFormat.YAML, in, out);
+            TestDataConverter.convert(DataFormat.YAML, DataFormat.XLS, out, back);
+        } finally {
+            logger.removeHandler(handler);
+        }
+
+        // Then
+        assertThat(warnings.size(), is(2));
+        assertThat(warnings.get(0), containsString("the data type [ABC]"));
+        assertThat(warnings.get(0), containsString("source=[" + in.resolve("book.xlsx") + "]"));
+        assertThat(warnings.get(1), containsString("the data type [ABC]"));
+        assertThat(warnings.get(1), containsString("source=[" + out.resolve("book") + "]"));
     }
 
     /**

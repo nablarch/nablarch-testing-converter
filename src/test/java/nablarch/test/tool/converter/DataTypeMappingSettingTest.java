@@ -9,6 +9,8 @@ import static org.hamcrest.CoreMatchers.sameInstance;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
 
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -39,6 +41,9 @@ public class DataTypeMappingSettingTest {
 
     /** 共通の変換表の登録名。 */
     private static final String COMMON_KEY = DataTypeMappingSetting.DATA_TYPE_MAPPING_KEY;
+
+    /** 変換元。 */
+    private static final Path SOURCE = Paths.get("in", "book.xlsx");
 
     /** テスト前の共通の変換表。 */
     private Object savedCommon;
@@ -94,7 +99,7 @@ public class DataTypeMappingSettingTest {
     @Test
     public void whileReading_withoutMapping_putsPermissiveMappingAndRemovesItAfterward() {
         // When
-        String converted = DataTypeMappingSetting.whileReading(
+        String converted = DataTypeMappingSetting.whileReading(SOURCE,
                 () -> ((DataTypeMapping) SystemRepository.getObject(COMMON_KEY)).convertToFrameworkExpression("独自の表記"));
 
         // Then
@@ -116,7 +121,7 @@ public class DataTypeMappingSettingTest {
         put(common, utf8);
 
         // When
-        Object[] during = DataTypeMappingSetting.whileReading(
+        Object[] during = DataTypeMappingSetting.whileReading(SOURCE,
                 () -> new Object[] {SystemRepository.getObject(COMMON_KEY), SystemRepository.getObject(UTF8_KEY)});
 
         // Then
@@ -138,7 +143,7 @@ public class DataTypeMappingSettingTest {
         put(new BasicDataTypeMapping(), null);
 
         // When
-        Object during = DataTypeMappingSetting.whileReading(() -> SystemRepository.getObject(UTF8_KEY));
+        Object during = DataTypeMappingSetting.whileReading(SOURCE, () -> SystemRepository.getObject(UTF8_KEY));
 
         // Then
         assertThat(during, is(nullValue()));
@@ -153,7 +158,7 @@ public class DataTypeMappingSettingTest {
     @Test
     public void whileReading_delegatesKnownNotationAndWarnsOncePerUnknownNotation() {
         // When
-        String[] converted = DataTypeMappingSetting.whileReading(() -> {
+        String[] converted = DataTypeMappingSetting.whileReading(SOURCE, () -> {
             DataTypeMapping mapping = (DataTypeMapping) SystemRepository.getObject(COMMON_KEY);
             return new String[] {
                 mapping.convertToFrameworkExpression("半角英字"),
@@ -168,6 +173,30 @@ public class DataTypeMappingSettingTest {
         assertThat(warnings.size(), is(1));
         assertThat(warnings.get(0), containsString("[独自の表記]"));
         assertThat(warnings.get(0), containsString("fwHeaderFields"));
+    }
+
+    /**
+     * Given: システムリポジトリに変換表が無い。2 つの変換元がある。
+     * When : 変換元ごとに、同じ未知の表記を変換する。
+     * Then : 警告は変換元ごとに 1 回出て、それぞれに、その変換元のパスが入る。
+     */
+    @Test
+    public void whileReading_warningHasSourcePathAndIsOncePerSource() {
+        // When
+        Path first = Paths.get("in", "A.xlsx");
+        Path second = Paths.get("in", "B.xlsx");
+        for (Path source : new Path[] {first, second}) {
+            DataTypeMappingSetting.whileReading(source, () -> {
+                DataTypeMapping mapping = (DataTypeMapping) SystemRepository.getObject(COMMON_KEY);
+                mapping.convertToFrameworkExpression("独自の表記");
+                return mapping.convertToFrameworkExpression("独自の表記");
+            });
+        }
+
+        // Then
+        assertThat(warnings.size(), is(2));
+        assertThat(warnings.get(0), containsString("source=[" + first + "]"));
+        assertThat(warnings.get(1), containsString("source=[" + second + "]"));
     }
 
     /**
@@ -187,7 +216,7 @@ public class DataTypeMappingSettingTest {
         try {
             // When
             try {
-                DataTypeMappingSetting.whileReading(() -> {
+                DataTypeMappingSetting.whileReading(SOURCE, () -> {
                     assertThat(SystemRepository.getObject(key), is(not(sameInstance((Object) ms932))));
                     throw new IllegalStateException("boom");
                 });
@@ -218,7 +247,7 @@ public class DataTypeMappingSettingTest {
         put(common, utf8);
 
         // When
-        String[] converted = DataTypeMappingSetting.whileReading(() -> {
+        String[] converted = DataTypeMappingSetting.whileReading(SOURCE, () -> {
             DataTypeMapping c = (DataTypeMapping) SystemRepository.getObject(COMMON_KEY);
             DataTypeMapping u = (DataTypeMapping) SystemRepository.getObject(UTF8_KEY);
             return new String[] {
@@ -234,6 +263,8 @@ public class DataTypeMappingSettingTest {
         assertThat(warnings.size(), is(2));
         assertThat(warnings.get(0), containsString("[半角英字]"));
         assertThat(warnings.get(1), containsString("[ABC]"));
+        assertThat("共通の変換表の警告にも変換元が入る", warnings.get(0), containsString("source=[" + SOURCE + "]"));
+        assertThat("文字コード別の変換表の警告にも変換元が入る", warnings.get(1), containsString("source=[" + SOURCE + "]"));
     }
 
     /**
@@ -245,7 +276,7 @@ public class DataTypeMappingSettingTest {
     public void whileReading_restoresRepositoryWhenReadingThrows() {
         // When
         try {
-            DataTypeMappingSetting.whileReading(() -> {
+            DataTypeMappingSetting.whileReading(SOURCE, () -> {
                 throw new IllegalStateException("boom");
             });
             fail("must throw");
@@ -279,7 +310,7 @@ public class DataTypeMappingSettingTest {
         holder.start();
         held.await();
         final AtomicBoolean ran = new AtomicBoolean();
-        Thread reader = new Thread(() -> DataTypeMappingSetting.whileReading(() -> {
+        Thread reader = new Thread(() -> DataTypeMappingSetting.whileReading(SOURCE, () -> {
             ran.set(true);
             return null;
         }));
