@@ -5,15 +5,26 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.junit.Assert.assertThat;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import nablarch.test.tool.converter.model.TableDataBlock;
 import nablarch.test.tool.converter.model.TestDataBlock;
@@ -27,6 +38,7 @@ import nablarch.test.tool.converter.yaml.YamlFormatWriter;
 import org.apache.poi.ss.usermodel.IndexedColors;
 
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.logging.Log;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -307,6 +319,131 @@ public class ConverterMojoTest {
             assertThat(e.getMessage(), containsString("IllegalArgumentException"));
             assertThat(e.getMessage(), containsString(longName));
         }
+    }
+
+    // ---- テスト: 警告の Maven ログへの橋渡し ----
+
+    /**
+     * Given: 出力先に、今回の変換で書き出さない YAML がある（変換ツールが警告を出す）。Mojo に Maven のログを設定している。
+     * When : XLS→YAML で execute() を呼ぶ。
+     * Then : 警告が Maven のログの warn に届き、親（ルート）のハンドラには届かない（二重に出ない）。変換ツールのロガーには、実行前と同じハンドラだけが残り、
+     *        親のハンドラへ渡す設定も元に戻る。
+     */
+    @Test
+    public void warnings_areBridgedToMavenLog_andLoggerIsRestored() throws Exception {
+        // Given
+        writeXls(oneTable("Book", "data", sampleTable("USERS")), in);
+        Files.createDirectories(out.resolve("Book"));
+        Files.write(out.resolve("Book/old.yaml"), "stale".getBytes());
+        Log log = mock(Log.class);
+        ConverterMojo mojo = newXlsToYamlMojo(log);
+        Logger logger = Logger.getLogger(ConverterMojo.class.getPackage().getName());
+        Handler[] handlersBefore = logger.getHandlers();
+        boolean useParentBefore = logger.getUseParentHandlers();
+        final List<String> reachedRoot = new ArrayList<>();
+        Handler rootCapture = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                reachedRoot.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        Logger root = Logger.getLogger("");
+        root.addHandler(rootCapture);
+
+        // When
+        try {
+            mojo.execute();
+        } finally {
+            root.removeHandler(rootCapture);
+        }
+
+        // Then
+        verify(log).warn(contains("contains files that this conversion did not write"));
+        assertThat("同じ警告が、親のハンドラにも出ていない", reachedRoot.size(), is(0));
+        verify(log, never()).error(anyString());
+        assertThat(logger.getHandlers(), is(handlersBefore));
+        assertThat(logger.getUseParentHandlers(), is(useParentBefore));
+    }
+
+    /**
+     * Given: 変換が実行時例外で失敗する入力（シート名が 32 文字（Excel の上限 31 文字を超える）の YAML）。
+     * When : execute() を呼ぶ。
+     * Then : MojoExecutionException になり、変換ツールのロガーは、ハンドラも親のハンドラへ渡す設定も、元に戻る。
+     */
+    @Test
+    public void loggerIsRestored_whenConversionFails() throws Exception {
+        // Given
+        new YamlFormatWriter().write(oneTable("BookA", "a".repeat(32), sampleTable("USERS")),
+                in.resolve("BookA").toString());
+        ConverterMojo mojo = new ConverterMojo();
+        inject(mojo, "from", "yaml");
+        inject(mojo, "to", "xls");
+        inject(mojo, "input", in.toFile());
+        inject(mojo, "output", out.toFile());
+        mojo.setLog(mock(Log.class));
+        Logger logger = Logger.getLogger(ConverterMojo.class.getPackage().getName());
+        Handler[] handlersBefore = logger.getHandlers();
+        boolean useParentBefore = logger.getUseParentHandlers();
+
+        // When
+        try {
+            mojo.execute();
+            fail("should throw MojoExecutionException");
+        } catch (MojoExecutionException expected) {
+            // Then
+            assertThat(logger.getHandlers(), is(handlersBefore));
+            assertThat(logger.getUseParentHandlers(), is(useParentBefore));
+        }
+    }
+
+    /**
+     * Given: Maven の {@link Log}（モック）を渡した {@link MavenLogHandler}。
+     * When : ログのレベルごとに、レコードを渡す。
+     * Then : SEVERE は error、WARNING は warn、INFO は info、それより下は debug に、本文だけが届く（例外つきの呼び出しはしない）。
+     */
+    @Test
+    public void mavenLogHandler_mapsLevels() {
+        // Given
+        Log log = mock(Log.class);
+        MavenLogHandler handler = new MavenLogHandler(log);
+
+        // When
+        handler.publish(new LogRecord(Level.SEVERE, "s"));
+        handler.publish(new LogRecord(Level.WARNING, "w"));
+        handler.publish(new LogRecord(Level.INFO, "i"));
+        handler.publish(new LogRecord(Level.FINE, "f"));
+
+        // Then
+        verify(log).error("s");
+        verify(log).warn("w");
+        verify(log).info("i");
+        verify(log).debug("f");
+        verifyNoMoreInteractions(log);
+    }
+
+    /**
+     * XLS→YAML の Mojo を作る。
+     *
+     * @param log Maven のログ
+     * @return Mojo
+     * @throws ReflectiveOperationException リフレクションエラー
+     */
+    private ConverterMojo newXlsToYamlMojo(Log log) throws ReflectiveOperationException {
+        ConverterMojo mojo = new ConverterMojo();
+        inject(mojo, "from", "xls");
+        inject(mojo, "to", "yaml");
+        inject(mojo, "input", in.toFile());
+        inject(mojo, "output", out.toFile());
+        mojo.setLog(log);
+        return mojo;
     }
 
     // ---- テスト: xlsOutput 設定 ----

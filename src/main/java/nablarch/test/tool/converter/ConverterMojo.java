@@ -3,6 +3,7 @@ package nablarch.test.tool.converter;
 import java.io.File;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.logging.Logger;
 
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -14,10 +15,16 @@ import org.apache.maven.plugins.annotations.Parameter;
  *
  * <p>変換は {@link TestDataConverter#convert(ConversionRequest)} へ委譲する。</p>
  *
+ * <p>変換ツールの警告（{@code java.util.logging}）は、{@link #execute()} の間だけ、Maven のログへ渡す
+ * （{@link MavenLogHandler}）。Maven の {@code [WARNING]} として出る。</p>
+ *
  * @author kiyobot
  */
 @Mojo(name = "convert", requiresProject = false)
 public class ConverterMojo extends AbstractMojo {
+
+    /** 変換を並行して実行しないための排他（ロガーとシステムリポジトリは、JVM 全体で共有されるため） */
+    private static final Object LOCK = new Object();
 
     /** 変換元形式識別子（{@code "xls"} または {@code "yaml"}） */
     @Parameter(property = "nablarch-testing-converter.from", required = true)
@@ -75,7 +82,7 @@ public class ConverterMojo extends AbstractMojo {
     private Boolean sendSyncInterpretsLineSeparator;
 
     /**
-     * 変換を実行する。
+     * 変換を実行する。変換の間、変換ツールの警告を Maven のログへ渡し、終わったら（失敗した場合も）元に戻す。
      *
      * @throws MojoExecutionException 形式識別子が未知の場合、{@code <xlsOutput>}・{@code <fwHeaderFields>} の設定が不正な場合、
      *                                または変換中に実行時例外が発生した場合
@@ -117,8 +124,27 @@ public class ConverterMojo extends AbstractMojo {
             }
         }
 
+        // ロガーは JVM 全体で共有され、変換中はシステムリポジトリも差し替えるため、並行して実行しない（mvn -T など）。
+        synchronized (LOCK) {
+            convertWithMavenLog(builder.build());
+        }
+    }
+
+    /**
+     * 変換を実行する。変換ツールの警告（java.util.logging）は、実行している間だけ、Maven のログ（[WARNING] など）へ渡す。
+     * 親のハンドラへも渡すと、同じ警告が 2 回出るため、その間は渡さない。終わったら（失敗した場合も）元に戻す。
+     *
+     * @param request 変換要求
+     * @throws MojoExecutionException 変換中に例外が発生した場合
+     */
+    private void convertWithMavenLog(ConversionRequest request) throws MojoExecutionException {
+        Logger logger = Logger.getLogger(ConverterMojo.class.getPackage().getName());
+        boolean useParentHandlers = logger.getUseParentHandlers();
+        MavenLogHandler bridge = new MavenLogHandler(getLog());
+        logger.addHandler(bridge);
+        logger.setUseParentHandlers(false);
         try {
-            int count = TestDataConverter.convert(builder.build());
+            int count = TestDataConverter.convert(request);
             getLog().info("Converted " + count + " file(s).");
         } catch (ConverterException | UncheckedIOException e) {
             throw new MojoExecutionException(e.getMessage(), e);
@@ -127,6 +153,9 @@ public class ConverterMojo extends AbstractMojo {
             // スタックトレースではなくビルドのエラーとして知らせる。
             throw new MojoExecutionException("Failed to convert test data under " + input + ": "
                     + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
+        } finally {
+            logger.removeHandler(bridge);
+            logger.setUseParentHandlers(useParentHandlers);
         }
     }
 }
