@@ -7,7 +7,6 @@ import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -16,9 +15,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.stream.Stream;
 
-import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -356,8 +353,7 @@ public class ConverterFileFilterTest {
     public void findXlsFilesWrapsWalkFailure() throws IOException {
         // Given
         Path denied = folder.newFolder("denied-xls").toPath();
-        Assume.assumeTrue("読み取り権限が効かない環境ではスキップする（root 実行・権限を無視する FS など）",
-                dropReadPermission(denied));
+        Files.setPosixFilePermissions(denied, EnumSet.noneOf(PosixFilePermission.class));
         try {
             assertThat("前提：ディレクトリとしては存在する", Files.isDirectory(denied), is(true));
 
@@ -385,8 +381,7 @@ public class ConverterFileFilterTest {
     public void findYamlDirsWrapsWalkFailure() throws IOException {
         // Given
         Path denied = folder.newFolder("denied-yaml").toPath();
-        Assume.assumeTrue("読み取り権限が効かない環境ではスキップする（root 実行・権限を無視する FS など）",
-                dropReadPermission(denied));
+        Files.setPosixFilePermissions(denied, EnumSet.noneOf(PosixFilePermission.class));
         try {
             assertThat("前提：ディレクトリとしては存在する", Files.isDirectory(denied), is(true));
 
@@ -400,40 +395,6 @@ public class ConverterFileFilterTest {
             }
         } finally {
             Files.setPosixFilePermissions(denied, PosixFilePermissions.fromString("rwx------"));
-        }
-    }
-
-    /**
-     * ディレクトリの読み取り権限を落とし、実際に読めなくなったかを返す。
-     *
-     * <p>
-     * root 実行や権限を無視する FS では 000 にしても読めてしまい、{@code Files.walk} が
-     * チェック例外を投げない。そうした環境では偽を返し、呼び出し側で {@link Assume} により
-     * スキップさせる（緑にごまかさない）。
-     * </p>
-     *
-     * @param dir 対象ディレクトリ
-     * @return 読み取りが拒否されたら真、読めてしまう（権限が効かない環境）なら偽
-     */
-    private boolean dropReadPermission(Path dir) throws IOException {
-        try {
-            Files.setPosixFilePermissions(dir, EnumSet.noneOf(PosixFilePermission.class));
-        } catch (UnsupportedOperationException e) {
-            // POSIX 権限をサポートしない FS（NTFS/FAT/一部コンテナ FS など）ではスキップする
-            Assume.assumeNoException("POSIX 権限をサポートしない FS ではスキップする: " + dir, e);
-            return false;
-        }
-        // 本番は Files.walk だが、対象ディレクトリのオープン時点で Files.list と同じ AccessDeniedException になる
-        try (Stream<Path> probe = Files.list(dir)) {
-            probe.findAny();
-            return false;
-        } catch (AccessDeniedException expected) {
-            return true;
-        } catch (IOException other) {
-            // 権限以外の I/O 失敗（NFS 一時断など）では緑にごまかさずスキップする
-            Assume.assumeNoException(
-                    "読み取り拒否が AccessDeniedException にならない環境ではスキップする: " + dir, other);
-            return false;
         }
     }
 }
