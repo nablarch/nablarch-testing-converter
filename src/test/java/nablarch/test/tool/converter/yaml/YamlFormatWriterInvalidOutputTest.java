@@ -1,20 +1,14 @@
 package nablarch.test.tool.converter.yaml;
 
-import static org.hamcrest.CoreMatchers.containsString;
-import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThat;
-import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Collections;
 
 import nablarch.test.core.reader.DataType;
@@ -23,8 +17,6 @@ import nablarch.test.tool.converter.model.TestDataBlock;
 import nablarch.test.tool.converter.model.TestDataContainer;
 import nablarch.test.tool.converter.model.TestDataSection;
 
-import org.junit.After;
-import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -33,8 +25,7 @@ import org.junit.rules.TemporaryFolder;
  * 中間モデル → YAML の書き出しについて、出力先の異常系を固定するテスト。
  *
  * <p>
- * 対象は出力先の異常系 3 ケースのうち 2 件
- * （出力先不在／書き込み権限なし）である。残る <b>同名ファイル既存かつ
+ * 対象は出力先の異常系のうち<b>出力先不在</b>である。<b>同名ファイル既存かつ
  * {@code overwrite=false} は本クラスの対象外</b>とする。{@link YamlFormatWriter} は {@code overwrite} を
  * 保持しないためである（{@code overwrite} を持つのは {@code ConversionRequest} ／ {@code TestDataConverter} ／
  * {@code ConverterMojo} だけである）。
@@ -57,6 +48,14 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
+ * <b>書き込みに失敗する異常系は本クラスでは扱わない。</b>
+ * {@link YamlFormatWriter} は {@code IOException} の種類に依らず同じく {@code UncheckedIOException} に包むので、
+ * 出力先の親に通常ファイルを置いて {@code Files.createDirectories} を失敗させる
+ * {@code YamlFormatWriterTest#write_ioError_throwsUncheckedIOException} が、包み込みと
+ * メッセージ（書き出そうとしたファイルのパスを含む）を担保する。
+ * </p>
+ *
+ * <p>
  * 出力先不在は<b>例外にならない</b>。{@link YamlFormatWriter#write} が
  * {@code Files.createDirectories} でディレクトリを作るためである。
  * {@code YamlFormatWriterTest#write_ioError_throwsUncheckedIOException} が扱うのは
@@ -64,8 +63,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>本クラスのアサーションは、YAML 形式の出力先の扱いの仕様である</b>（存在しない出力先はディレクトリを作って書き出し、
- * 書き込めない出力先は {@code UncheckedIOException} で止める）。
+ * <b>本クラスのアサーションは、YAML 形式の出力先の扱いの仕様である</b>（存在しない出力先はディレクトリを作って書き出す）。
  * </p>
  *
  * @author kiyobot
@@ -78,21 +76,6 @@ public class YamlFormatWriterInvalidOutputTest {
     /** 出力先。 */
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** 権限を落としたディレクトリ（{@link TemporaryFolder} が後片付けできるよう復元する）。 */
-    private File permissionDroppedDir;
-
-    /**
-     * 権限を落としたディレクトリがあれば書き込み可能へ戻す。
-     *
-     * <p>兄弟の {@code XlsFormatWriterInvalidOutputTest#restorePermission} と同じ理由・同じ形である。</p>
-     */
-    @After
-    public void restorePermission() {
-        if (permissionDroppedDir != null) {
-            permissionDroppedDir.setWritable(true, true);
-        }
-    }
 
     // ------------------------------------------------------------------ helpers
 
@@ -125,43 +108,6 @@ public class YamlFormatWriterInvalidOutputTest {
         return new File(dir, SECTION + YamlFixture.EXTENSION);
     }
 
-    /**
-     * ディレクトリの書き込み権限を落とし、それが実際に効いているかを返す。
-     *
-     * <p>
-     * root 実行や権限を無視するファイルシステムでは権限を落としても書き込めてしまい、
-     * 「権限が無いから失敗した」というテストが偽 PASS になる。実際にファイルを作ってみて
-     * 拒否されることを確かめ、拒否されない環境ではテストをスキップさせる
-     * （兄弟の {@code XlsFormatWriterInvalidOutputTest#dropWritePermission} と同じ形）。
-     * </p>
-     *
-     * @param dir 対象ディレクトリ
-     * @return 権限が効いていて {@link AccessDeniedException} で拒否されるなら真。
-     *         権限が効いていない（書けてしまう）なら偽
-     */
-    private boolean dropWritePermission(File dir) {
-        permissionDroppedDir = dir;
-        dir.setWritable(false, false);
-        Path canary = dir.toPath().resolve("canary.txt");
-        try {
-            Files.createFile(canary);
-        } catch (AccessDeniedException expected) {
-            return true;
-        } catch (IOException e) {
-            // 書き込みは拒否されたが AccessDeniedException ではない環境。ERROR にせずスキップする。
-            Assume.assumeNoException(
-                    "書き込み拒否が AccessDeniedException にならない環境ではスキップする: " + dir, e);
-            return false;
-        }
-        // 作れてしまった＝権限が効いていない。後片付けだけして偽 PASS を避ける。
-        try {
-            Files.delete(canary);
-        } catch (IOException e) {
-            throw new IllegalStateException("確認用ファイルを削除できなかった: " + canary, e);
-        }
-        return false;
-    }
-
     // ------------------------------------------------------------------ 出力先不在
 
     /**
@@ -189,37 +135,5 @@ public class YamlFormatWriterInvalidOutputTest {
                 + "  - table: \"T\"\n"
                 + "    rows:\n"
                 + "      - \"C\": \"v\"\n"));
-    }
-
-    // ------------------------------------------------------------------ 書き込み権限なし
-
-    /**
-     * Given: 書き込み権限を落とした出力先ディレクトリ。
-     * When : {@code write}。
-     * Then : {@code UncheckedIOException} を送出し、メッセージに出力先ファイルのパスが入る。
-     *        原因は {@code java.nio.file.AccessDeniedException}。ファイルは作られない。
-     *
-     * <p>
-     * 担保する観点: 書き込み権限なし。権限が効かない環境（root 実行など）では {@link Assume} でスキップする
-     * （緑にごまかさない）。
-     * </p>
-     */
-    @Test
-    public void wrapsAccessDeniedExceptionWhenOutputDirectoryIsNotWritable() throws IOException {
-        // Given
-        File readOnly = folder.newFolder("readonly");
-        Assume.assumeTrue("書き込み権限が効かない環境ではスキップする（root 実行・権限を無視する FS など）",
-                dropWritePermission(readOnly));
-
-        // When
-        UncheckedIOException thrown = assertThrows(UncheckedIOException.class,
-                () -> new YamlFormatWriter().write(container(), readOnly.getAbsolutePath()));
-
-        // Then
-        assertThat(thrown.getMessage(), containsString("failed to write YAML:"));
-        assertThat("どのファイルを書けなかったかが分かる",
-                thrown.getMessage(), containsString(SECTION + YamlFixture.EXTENSION));
-        assertThat(thrown.getCause(), is(instanceOf(AccessDeniedException.class)));
-        assertFalse("ファイルは作られない", writtenYaml(readOnly).exists());
     }
 }
