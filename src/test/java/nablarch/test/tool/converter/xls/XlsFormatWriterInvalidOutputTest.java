@@ -1,7 +1,6 @@
 package nablarch.test.tool.converter.xls;
 
 import static org.hamcrest.CoreMatchers.containsString;
-import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.junit.Assert.assertFalse;
@@ -10,11 +9,6 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.AccessDeniedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -35,8 +29,6 @@ import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.junit.After;
-import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -45,8 +37,8 @@ import org.junit.rules.TemporaryFolder;
  * 中間モデル→Excel の異常系 — 出力先とシート名の異常系を固定するテスト。
  *
  * <p>
- * 対象は Excel への書き出しの異常系 4 ケースのうち 3 件
- * （出力先不在／書き込み権限なし／シート名が Excel 制約違反）である。
+ * 対象は Excel への書き出しの異常系のうち 2 件
+ * （出力先不在／シート名が Excel 制約違反）である。
  * 残る <b>同名ファイル既存かつ {@code overwrite=false} は本クラスの対象外</b>とする。
  * {@link XlsFormatWriter} は {@code overwrite} を保持せず（保持するのは {@code ConversionRequest} /
  * {@code TestDataConverter} / {@code ConverterMojo}）、衝突検査は {@code XlsFormatWriter} を呼ぶ前に
@@ -76,7 +68,7 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * 異常系は<b>例外になるもの</b>（書き込み権限なし・シート名の禁止文字・空文字・31 文字超）と
+ * 異常系は<b>例外になるもの</b>（シート名の禁止文字・空文字・31 文字超）と
  * <b>例外にならず書けてしまうもの</b>（出力先不在）に分かれる。後者は「書けてしまった結果」をそのまま固定する。
  * POI はシート名の 31 文字超を黙って切り詰める。切り詰めは禁止文字検査より先に適用されるため、
  * 禁止文字が index 31 以降にある 32 文字以上の名前は、POI に任せると検査に到達しない。
@@ -97,11 +89,18 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
+ * <b>書き込み権限なしの異常系は本クラスでは扱わない。</b>権限を落として失敗させるテストは
+ * root 実行や権限を無視する FS では確かめられず環境依存であるため削除した。
+ * {@link XlsFormatWriter} は {@code IOException} の種類に依らず同じく {@code UncheckedIOException} に包むので、
+ * 権限で失敗させなくても、出力先の親に通常ファイルを置いて {@code Files.createDirectories} を失敗させる
+ * {@code XlsFormatWriterTest#wrapsIoFailure} が、包み込みとメッセージ（書き出そうとしたファイルのパスを含む）を担保する。
+ * </p>
+ *
+ * <p>
  * <b>本クラスのアサーションは、Excel 形式へ書き出せない場合の仕様である。</b>シート名の制約
  * （31 文字以内・禁止文字・空文字・大文字小文字を区別しない重複）は Excel と POI の制約で、本ツールは
  * 切り詰めたり置き換えたりせずに例外で止める。{@code //} で始まる名前は、本体がコメントとして読み飛ばすため
- * 止める。出力先が存在しない場合はディレクトリを作って書き出し、書き込めない場合は
- * {@code UncheckedIOException} で止める。
+ * 止める。出力先が存在しない場合はディレクトリを作って書き出す。
  * </p>
  *
  * @author kiyobot
@@ -120,25 +119,6 @@ public class XlsFormatWriterInvalidOutputTest {
     /** 出力先。 */
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
-
-    /** 権限を落としたディレクトリ（{@link TemporaryFolder} が後片付けできるよう復元する）。 */
-    private File permissionDroppedDir;
-
-    /**
-     * 権限を落としたディレクトリがあれば書き込み可能へ戻す。
-     *
-     * <p>
-     * 落とすときは {@code setWritable(false, false)}（所有者・グループ・その他すべてから剥奪）だが、
-     * 戻すのは所有者ぶんだけでよい。{@link TemporaryFolder} の後片付けはテストプロセス自身
-     * （＝所有者）が行うため、所有者に書き込み権限が戻れば削除できる。
-     * </p>
-     */
-    @After
-    public void restorePermission() {
-        if (permissionDroppedDir != null) {
-            permissionDroppedDir.setWritable(true, true);
-        }
-    }
 
     // ------------------------------------------------------------------ helpers
 
@@ -223,53 +203,6 @@ public class XlsFormatWriterInvalidOutputTest {
         assertFalse("ブックは作られない: " + sheetName, writtenBook(book).exists());
     }
 
-    /**
-     * ディレクトリの書き込み権限を落とし、それが実際に効いているかを返す。
-     *
-     * <p>
-     * root 実行や権限を無視するファイルシステムでは権限を落としても書き込めてしまい、
-     * 「権限が無いから失敗した」というテストが偽 PASS になる。実際にファイルを作ってみて
-     * 拒否されることを確かめ、拒否されない環境ではテストをスキップさせる。
-     * </p>
-     *
-     * <p>
-     * <b>拒否のされ方が {@link AccessDeniedException} 以外だった場合もスキップする。</b>
-     * 本テストが固定するのは「書き込みを拒否されたときに {@code UncheckedIOException} が
-     * {@link AccessDeniedException} を包んで送出される」ことであり、書き込み拒否を汎用の
-     * {@code FileSystemException} で返すファイルシステムではその形にならない。
-     * そういう環境で ERROR にすると「権限が効かない環境ではスキップする」という約束に反するため、
-     * {@link Assume#assumeNoException} で逃がす（緑にごまかすのではなく、実行しなかったことを残す）。
-     * </p>
-     *
-     * @param dir 対象ディレクトリ
-     * @return 権限が効いていて {@link AccessDeniedException} で拒否されるなら真。
-     *         権限が効いていない（書けてしまう）なら偽。
-     *         それ以外の {@link IOException} で拒否された場合は {@link Assume#assumeNoException} により
-     *         テストをスキップさせるため、値は返らない
-     */
-    private boolean dropWritePermission(File dir) {
-        permissionDroppedDir = dir;
-        dir.setWritable(false, false);
-        Path canary = dir.toPath().resolve("canary.txt");
-        try {
-            Files.createFile(canary);
-        } catch (AccessDeniedException expected) {
-            return true;
-        } catch (IOException e) {
-            // 書き込みは拒否されたが AccessDeniedException ではない環境。ERROR にせずスキップする。
-            Assume.assumeNoException(
-                    "書き込み拒否が AccessDeniedException にならない環境ではスキップする: " + dir, e);
-            return false;
-        }
-        // 作れてしまった＝権限が効いていない。後片付けだけして偽 PASS を避ける。
-        try {
-            Files.delete(canary);
-        } catch (IOException e) {
-            throw new IllegalStateException("確認用ファイルを削除できなかった: " + canary, e);
-        }
-        return false;
-    }
-
     // ------------------------------------------------------------------ 出力先不在
 
     /**
@@ -306,39 +239,6 @@ public class XlsFormatWriterInvalidOutputTest {
         Cell cell = row.getCell(0);
         assertThat("識別セルが書かれていること", cell, is(notNullValue()));
         assertThat(cell.getStringCellValue(), is("SETUP_TABLE=T"));
-    }
-
-    // ------------------------------------------------------------------ 書き込み権限なし
-
-    /**
-     * Given: 書き込み権限を落とした出力先ディレクトリ。
-     * When : {@code write}。
-     * Then : {@code UncheckedIOException} を送出し、メッセージに出力先ファイルのパスが入る。
-     *        原因は {@code java.nio.file.AccessDeniedException}。ファイルは作られない。
-     *
-     * <p>
-     * 担保する観点: 書き込み権限なし。権限が効かない環境（root 実行など）では
-     * {@link Assume} でスキップする（緑にごまかさない）。
-     * </p>
-     */
-    @Test
-    public void wrapsAccessDeniedExceptionWhenOutputDirectoryIsNotWritable() throws IOException {
-        // Given
-        String book = "Denied";
-        File readOnly = folder.newFolder("readonly");
-        Assume.assumeTrue("書き込み権限が効かない環境ではスキップする（root 実行・権限を無視する FS など）",
-                dropWritePermission(readOnly));
-
-        // When
-        UncheckedIOException thrown = assertThrows(UncheckedIOException.class,
-                () -> new XlsFormatWriter().write(container(book, SHEET), readOnly.getAbsolutePath()));
-
-        // Then
-        assertThat(thrown.getMessage(), containsString("failed to write Excel:"));
-        assertThat("どのファイルを書けなかったかが分かる",
-                thrown.getMessage(), containsString(book + EXTENSION));
-        assertThat(thrown.getCause(), is(instanceOf(AccessDeniedException.class)));
-        assertFalse("ファイルは作られない", writtenBook(readOnly, book).exists());
     }
 
     // ------------------------------------------------------------------ シート名が Excel 制約違反
