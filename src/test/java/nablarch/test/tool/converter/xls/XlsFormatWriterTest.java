@@ -2,14 +2,17 @@ package nablarch.test.tool.converter.xls;
 
 import static nablarch.test.tool.converter.xls.XlsFixture.cell;
 import static nablarch.test.tool.converter.xls.XlsFixture.line;
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -1114,9 +1117,9 @@ public class XlsFormatWriterTest {
     /**
      * Given: 親ディレクトリを作成できない出力先（既存の通常ファイルを basePath に与える）。
      * When : write。
-     * Then : {@link java.io.UncheckedIOException} を送出する。
+     * Then : {@link java.io.UncheckedIOException} を送出し、メッセージに書き出そうとしたファイルのパスが入る。
      */
-    @Test(expected = java.io.UncheckedIOException.class)
+    @Test
     public void wrapsIoFailure() throws Exception {
         // Given
         File blocker = folder.newFile("blocker");  // 通常ファイル。配下にディレクトリは作れない
@@ -1125,7 +1128,10 @@ public class XlsFormatWriterTest {
                         Collections.singletonList(row("v"))));
 
         // When / Then
-        new XlsFormatWriter().write(c, blocker.getAbsolutePath());
+        UncheckedIOException thrown = assertThrows(UncheckedIOException.class,
+                () -> new XlsFormatWriter().write(c, blocker.getAbsolutePath()));
+        assertThat("書き出そうとしたファイルのパスがメッセージに入る",
+                thrown.getMessage(), containsString(new File(blocker, "Book.xlsx").getAbsolutePath()));
     }
 
     // ------------------------------------------------------------------ round-trip

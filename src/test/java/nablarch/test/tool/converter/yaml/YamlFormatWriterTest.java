@@ -516,6 +516,8 @@ public class YamlFormatWriterTest {
             fail("should throw");
         } catch (UncheckedIOException e) {
             assertTrue(e.getMessage().contains("failed to write YAML"));
+            assertTrue("書き出そうとしたファイルのパスがメッセージに入る",
+                    e.getMessage().contains(new File(file, "td.yaml").getAbsolutePath()));
         }
     }
 
