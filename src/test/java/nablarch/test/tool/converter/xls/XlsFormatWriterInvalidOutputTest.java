@@ -89,11 +89,11 @@ import org.junit.rules.TemporaryFolder;
  * </p>
  *
  * <p>
- * <b>書き込み権限なしの異常系は本クラスでは扱わない。</b>権限を落として失敗させるテストは
- * root 実行や権限を無視する FS では確かめられず環境依存であるため削除した。
+ * <b>書き込みに失敗する異常系は本クラスでは扱わない。</b>
  * {@link XlsFormatWriter} は {@code IOException} の種類に依らず同じく {@code UncheckedIOException} に包むので、
- * 権限で失敗させなくても、出力先の親に通常ファイルを置いて {@code Files.createDirectories} を失敗させる
- * {@code XlsFormatWriterTest#wrapsIoFailure} が、包み込みとメッセージ（書き出そうとしたファイルのパスを含む）を担保する。
+ * 出力先の親に通常ファイルを置いて {@code Files.createDirectories} を失敗させる
+ * {@code XlsFormatWriterTest#wrapsIoFailure} が、
+ * 包み込みとメッセージ（書き出そうとしたファイルのパスを含む）を担保する。
  * </p>
  *
  * <p>
